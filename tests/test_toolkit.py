@@ -146,16 +146,22 @@ class TestBuildArgs(unittest.TestCase):
                              ["/tmp/downloads", "--recursive", "--prune"])
 
     def test_blank_optional_flags_are_skipped(self):
-        answers = iter(["notes.md", "", "n", "y"])
+        answers = iter(["notes.md", "", "", "n", "y"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md", "--json"])
 
     def test_top_words_prompt_passed_through(self):
-        answers = iter(["notes.md", "10", "n", "n"])
+        answers = iter(["notes.md", "10", "", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md", "--top", "10"])
+
+    def test_wpm_prompt_passed_through(self):
+        answers = iter(["notes.md", "", "250", "n", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("textstats"),
+                             ["notes.md", "--wpm", "250"])
 
     def test_quoted_folder_with_spaces_stays_one_arg(self):
         answers = iter(['"My Downloads"', "n", "n", "n"])
@@ -164,7 +170,7 @@ class TestBuildArgs(unittest.TestCase):
                              ["My Downloads"])
 
     def test_multiple_files_still_split(self):
-        answers = iter(["a.md b.txt", "", "n", "n"])
+        answers = iter(["a.md b.txt", "", "", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["a.md", "b.txt"])

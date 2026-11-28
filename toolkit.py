@@ -93,6 +93,7 @@ PROMPTS = {
     "textstats": [
         ("File(s) or folder, space-separated", None, ""),
         ("How many top words to show (blank = 5)", "--top", ""),
+        ("Reading speed in words per minute (blank = 200)", "--wpm", ""),
         ("Scan subfolders too? [y/N]", "--recursive", "n"),
         ("Machine-readable JSON output? [y/N]", "--json", "n"),
     ],
