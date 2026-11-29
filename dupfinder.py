@@ -13,6 +13,9 @@ same-size files are hashed (SHA-256, read in chunks), so big folders
 stay fast. Zero-byte files are skipped — they waste no space.
 Nothing is ever deleted: with --move-to, the extras of each duplicate
 group are moved into a quarantine folder, keeping the first file.
+The quarantine folder must be outside the folder being scanned —
+inside it, the moved copies would be found again as duplicates on
+the next run and shuffled around with a "(1)" suffix each time.
 
 Example output:
     Found 1 duplicate group, 2 extra file(s), 1.2 MB wasted.
@@ -101,7 +104,8 @@ def main() -> int:
     parser.add_argument("--min-size", default="1",
                         help="ignore files smaller than this, e.g. 10MB (default: 1 byte)")
     parser.add_argument("--move-to", metavar="FOLDER",
-                        help="move duplicate extras here instead of just listing them")
+                        help="move duplicate extras here instead of just listing them "
+                        "(must be outside the scanned folder)")
     args = parser.parse_args()
 
     folder = Path(args.folder).expanduser()
@@ -112,6 +116,19 @@ def main() -> int:
         min_size = parse_size(args.min_size)
     except ValueError as exc:
         parser.error(str(exc))
+
+    if args.move_to:
+        # A quarantine folder inside the scanned folder would be
+        # re-scanned on the next run: the moved copies are still
+        # duplicates of the kept file, so they would be moved again
+        # (with a "(1)" suffix) and shuffled on every run.
+        dest_dir = Path(args.move_to).expanduser()
+        if dest_dir.resolve().is_relative_to(folder.resolve()):
+            print(f"error: --move-to folder {dest_dir} is inside the folder "
+                  "being scanned — pick a folder outside it, so moved "
+                  "copies are not found again as duplicates",
+                  file=sys.stderr)
+            return 1
 
     groups = find_duplicates(folder, min_size)
     extras = sum(len(g) - 1 for g in groups)

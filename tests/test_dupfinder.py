@@ -190,6 +190,43 @@ class TestMoveToCLI(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in quarantine.iterdir()), ["b.txt"])
             self.assertEqual((quarantine / "b.txt").read_bytes(), b"dup")
 
+    def _folder_with_dupes(self, tmp):
+        folder = Path(tmp) / "src"
+        folder.mkdir()
+        (folder / "a.txt").write_bytes(b"dup")
+        (folder / "b.txt").write_bytes(b"dup")
+        return folder
+
+    def test_move_to_inside_scanned_folder_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self._folder_with_dupes(tmp)
+            script = Path(__file__).resolve().parent.parent / "dupfinder.py"
+            result = subprocess.run(
+                [sys.executable, str(script), str(folder),
+                 "--move-to", str(folder / "dupes")],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("inside the folder being scanned", result.stderr)
+            # Nothing moved: both copies still where they were.
+            self.assertEqual(sorted(p.name for p in folder.iterdir()),
+                             ["a.txt", "b.txt"])
+            self.assertFalse((folder / "dupes").exists())
+
+    def test_move_to_the_scanned_folder_itself_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self._folder_with_dupes(tmp)
+            script = Path(__file__).resolve().parent.parent / "dupfinder.py"
+            result = subprocess.run(
+                [sys.executable, str(script), str(folder),
+                 "--move-to", str(folder)],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("inside the folder being scanned", result.stderr)
+            self.assertEqual(sorted(p.name for p in folder.iterdir()),
+                             ["a.txt", "b.txt"])
+
 
 if __name__ == "__main__":
     unittest.main()
