@@ -145,6 +145,18 @@ class TestBuildArgs(unittest.TestCase):
             self.assertEqual(toolkit.build_args("organize"),
                              ["/tmp/downloads", "--recursive", "--prune"])
 
+    def test_dupfinder_all_prompt_adds_flag(self):
+        answers = iter(["/tmp/downloads", "", "", "y"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("dupfinder"),
+                             ["/tmp/downloads", "--all"])
+
+    def test_dupfinder_all_prompt_blank_skips_flag(self):
+        answers = iter(["/tmp/downloads", "", "", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("dupfinder"),
+                             ["/tmp/downloads"])
+
     def test_blank_optional_flags_are_skipped(self):
         answers = iter(["notes.md", "", "", "n", "y"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):

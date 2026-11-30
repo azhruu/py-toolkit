@@ -2,11 +2,13 @@
 """dupfinder.py — find duplicate files by content hash.
 
 Usage:
-    python dupfinder.py <folder> [--min-size SIZE] [--move-to <folder>]
+    python dupfinder.py <folder> [--min-size SIZE] [--move-to <folder>] [--all]
 
 --min-size takes a plain byte count or a human size like 10KB / 1.5MB
 (the same parsing dirsize.py uses), so `--min-size 10MB` ignores
-anything smaller than ten megabytes.
+anything smaller than ten megabytes. Hidden files and folders are
+skipped by default, like the rest of the toolkit — `--all` includes
+them, the same flag dirsize.py uses.
 
 How it works: files are first grouped by size (cheap), then only
 same-size files are hashed (SHA-256, read in chunks), so big folders
@@ -62,11 +64,20 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def find_duplicates(folder: Path, min_size: int = 1) -> list[list[Path]]:
-    """Return groups of files with identical content, largest waste first."""
+def find_duplicates(folder: Path, min_size: int = 1,
+                    include_hidden: bool = False) -> list[list[Path]]:
+    """Return groups of files with identical content, largest waste first.
+
+    Hidden files — and files inside hidden folders — are skipped
+    unless include_hidden, matching organize.py, rename.py and
+    dirsize.py (which all leave hidden files alone by default)."""
     by_size: dict[int, list[Path]] = {}
     for item in sorted(folder.rglob("*")):
         if not item.is_file() or item.is_symlink():
+            continue
+        if not include_hidden and any(
+                part.startswith(".")
+                for part in item.relative_to(folder).parts):
             continue
         try:
             size = item.stat().st_size
@@ -106,6 +117,8 @@ def main() -> int:
     parser.add_argument("--move-to", metavar="FOLDER",
                         help="move duplicate extras here instead of just listing them "
                         "(must be outside the scanned folder)")
+    parser.add_argument("--all", action="store_true",
+                        help="include hidden files and folders (skipped by default)")
     args = parser.parse_args()
 
     folder = Path(args.folder).expanduser()
@@ -130,7 +143,7 @@ def main() -> int:
                   file=sys.stderr)
             return 1
 
-    groups = find_duplicates(folder, min_size)
+    groups = find_duplicates(folder, min_size, include_hidden=args.all)
     extras = sum(len(g) - 1 for g in groups)
     wasted = sum(g[0].stat().st_size * (len(g) - 1) for g in groups)
 

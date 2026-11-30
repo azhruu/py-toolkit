@@ -69,6 +69,7 @@ PROMPTS = {
         ("Folder to scan (recursively)", None, ""),
         ("Minimum file size (blank = 1 byte, e.g. 10MB)", "--min-size", ""),
         ("Move duplicates to folder (blank = report only)", "--move-to", ""),
+        ("Include hidden files and folders? [y/N]", "--all", "n"),
     ],
     "rename": [
         ("Folder whose files to rename", None, ""),
@@ -176,7 +177,7 @@ def build_args(name: str) -> list[str] | None:
             continue
         if flag is None:
             args.extend(split_positional(answer))
-        elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune"):
+        elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune", "--all"):
             if answer.lower().startswith("y"):
                 args.append(flag)
         elif flag == "--replace":

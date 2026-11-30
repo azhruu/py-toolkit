@@ -101,6 +101,30 @@ class TestFindDuplicates(unittest.TestCase):
         (self.folder / "link.txt").symlink_to(target)
         self.assertEqual(find_duplicates(self.folder), [])
 
+    def test_hidden_files_are_skipped_by_default(self):
+        self._write(".hidden1.txt", b"same content")
+        self._write(".hidden2.txt", b"same content")
+        self._write("a.txt", b"same content")
+        # Only the visible copy is seen, so there is no group at all.
+        self.assertEqual(find_duplicates(self.folder), [])
+
+    def test_hidden_files_inside_hidden_folders_are_skipped_by_default(self):
+        self._write(".cache/a.txt", b"same content")
+        self._write(".cache/b.txt", b"same content")
+        self.assertEqual(find_duplicates(self.folder), [])
+
+    def test_all_includes_hidden_files(self):
+        self._write(".hidden1.txt", b"same content")
+        self._write(".hidden2.txt", b"same content")
+        self.assertEqual(_names(find_duplicates(self.folder, include_hidden=True)),
+                         [[".hidden1.txt", ".hidden2.txt"]])
+
+    def test_all_includes_files_inside_hidden_folders(self):
+        self._write(".cache/a.txt", b"same content")
+        self._write(".cache/b.txt", b"same content")
+        self.assertEqual(_names(find_duplicates(self.folder, include_hidden=True)),
+                         [["a.txt", "b.txt"]])
+
 
 class TestHuman(unittest.TestCase):
     def test_scaling(self):
@@ -168,6 +192,28 @@ class TestMinSizeCLI(unittest.TestCase):
             capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertIn("bad size", result.stderr)
+
+
+class TestAllCLI(unittest.TestCase):
+    def test_hidden_dupes_skipped_by_default_and_found_with_all(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "src"
+            folder.mkdir()
+            (folder / ".hidden1.txt").write_bytes(b"dup")
+            (folder / ".hidden2.txt").write_bytes(b"dup")
+            script = Path(__file__).resolve().parent.parent / "dupfinder.py"
+            plain = subprocess.run(
+                [sys.executable, str(script), str(folder)],
+                capture_output=True, text=True)
+            self.assertEqual(plain.returncode, 0)
+            self.assertIn("0 duplicate group", plain.stdout)
+            with_all = subprocess.run(
+                [sys.executable, str(script), str(folder), "--all"],
+                capture_output=True, text=True)
+            self.assertEqual(with_all.returncode, 0)
+            self.assertIn(".hidden1.txt", with_all.stdout)
+            self.assertIn("1 duplicate group", with_all.stdout)
 
 
 class TestMoveToCLI(unittest.TestCase):

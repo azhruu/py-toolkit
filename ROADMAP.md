@@ -33,3 +33,4 @@ Each item lands as one complete, tested change.
 - [x] organize.py `--prune` without `--recursive` says so — "only removes folders with --recursive" — instead of silently doing nothing (+ tests)
 - [x] Interactive menu asks textstats the reading speed — blank keeps the default 200 wpm, a number passes `--wpm N` through, like the top-words prompt (+ tests)
 - [x] dupfinder.py `--move-to` refuses a destination inside the folder being scanned (including the scanned folder itself) — moved copies would be re-found as duplicates on the next run and shuffled again with a "(1)" suffix; it fails fast with a clear error and moves nothing (+ tests)
+- [x] dupfinder.py skips hidden files and folders by default — it was the only tool that scanned them, while organize, rename and dirsize all leave hidden files alone; `--all` includes them, the same flag dirsize.py uses (+ tests, launcher prompt)
