@@ -7,6 +7,7 @@ Run from the repo root:
 
     python -m unittest discover -s tests -v
 """
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -227,6 +228,67 @@ class TestCollectFiles(unittest.TestCase):
                                   False, (".txt",))
         self.assertEqual(found, [])
         self.assertIn("not found", err.getvalue())
+
+    def test_hidden_files_skipped_by_default(self):
+        (self.root / ".hidden.md").write_text("hidden")
+        exts = (".txt", ".md", ".markdown", ".rst")
+        self.assertEqual(
+            collect_files([str(self.root)], False, exts),
+            [self.root / "a.txt", self.root / "b.md"])
+        self.assertEqual(
+            collect_files([str(self.root)], True, exts),
+            [self.root / "a.txt", self.root / "b.md",
+             self.root / "sub" / "d.txt"])
+
+    def test_files_inside_hidden_folders_skipped_by_default(self):
+        (self.root / ".cache").mkdir()
+        (self.root / ".cache" / "e.txt").write_text("e")
+        exts = (".txt", ".md", ".markdown", ".rst")
+        self.assertEqual(
+            collect_files([str(self.root)], True, exts),
+            [self.root / "a.txt", self.root / "b.md",
+             self.root / "sub" / "d.txt"])
+
+    def test_all_includes_hidden_files_and_folders(self):
+        (self.root / ".hidden.md").write_text("hidden")
+        (self.root / ".cache").mkdir()
+        (self.root / ".cache" / "e.txt").write_text("e")
+        exts = (".txt", ".md", ".markdown", ".rst")
+        self.assertEqual(
+            collect_files([str(self.root)], True, exts, include_hidden=True),
+            [self.root / ".cache" / "e.txt", self.root / ".hidden.md",
+             self.root / "a.txt", self.root / "b.md",
+             self.root / "sub" / "d.txt"])
+
+    def test_direct_hidden_file_target_still_collected(self):
+        # A file named directly on the command line is an explicit
+        # request, so the hidden skip only applies to folder scans.
+        hidden = self.root / ".hidden.md"
+        hidden.write_text("hidden")
+        self.assertEqual(
+            collect_files([str(hidden)], False, (".md",)),
+            [hidden])
+
+
+class TestAllCLI(unittest.TestCase):
+    def test_hidden_files_skipped_by_default_and_found_with_all(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "docs"
+            folder.mkdir()
+            (folder / "visible.md").write_text("hello world")
+            (folder / ".hidden.md").write_text("secret words here")
+            script = Path(__file__).resolve().parent.parent / "textstats.py"
+            plain = subprocess.run(
+                [sys.executable, str(script), str(folder)],
+                capture_output=True, text=True)
+            self.assertEqual(plain.returncode, 0)
+            self.assertIn("visible.md", plain.stdout)
+            self.assertNotIn(".hidden.md", plain.stdout)
+            with_all = subprocess.run(
+                [sys.executable, str(script), str(folder), "--all"],
+                capture_output=True, text=True)
+            self.assertEqual(with_all.returncode, 0)
+            self.assertIn(".hidden.md", with_all.stdout)
 
 
 if __name__ == "__main__":

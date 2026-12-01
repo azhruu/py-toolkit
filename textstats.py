@@ -13,7 +13,9 @@ headings, links, images, emphasis and inline code are stripped before
 counting, so the numbers describe the prose, not the markup
 (--raw counts the file exactly as written). A folder target scans
 .txt/.md/.markdown/.rst files inside it; --recursive descends into
-subfolders. Read-only: nothing is ever written.
+subfolders. Hidden files and folders are skipped in folder scans,
+like the rest of the toolkit — --all includes them. Read-only:
+nothing is ever written.
 """
 import argparse
 import json
@@ -121,8 +123,15 @@ def analyze_file(path: Path, wpm: int = DEFAULT_WPM, top_n: int = 5,
     return analyze_text(text, str(path), wpm, top_n, keep_stopwords)
 
 
-def collect_files(targets, recursive: bool, exts) -> list:
-    """Expand CLI targets (files or folders) into a sorted file list."""
+def collect_files(targets, recursive: bool, exts,
+                  include_hidden: bool = False) -> list:
+    """Expand CLI targets (files or folders) into a sorted file list.
+
+    Folder scans skip hidden files — and files inside hidden folders —
+    unless include_hidden, matching organize.py, rename.py, dirsize.py
+    and dupfinder.py (which all leave hidden files alone by default).
+    A file named directly on the command line is always collected:
+    the user asked for that file by name."""
     found = []
     for target in targets:
         path = Path(target).expanduser()
@@ -132,6 +141,10 @@ def collect_files(targets, recursive: bool, exts) -> list:
             pattern = "**/*" if recursive else "*"
             for child in sorted(path.glob(pattern)):
                 if child.is_file() and child.suffix.lower() in exts:
+                    if not include_hidden and any(
+                            part.startswith(".")
+                            for part in child.relative_to(path).parts):
+                        continue
                     found.append(child)
         else:
             print(f"warning: {target} not found, skipping", file=sys.stderr)
@@ -196,6 +209,9 @@ def main() -> int:
                         " (default 200)")
     parser.add_argument("--keep-stopwords", action="store_true",
                         help="include common words (the, and, ...) in top words")
+    parser.add_argument("--all", action="store_true",
+                        help="include hidden files and folders in folder scans "
+                        "(skipped by default)")
     parser.add_argument("--raw", action="store_true",
                         help="count markdown markup as written, do not strip it")
     parser.add_argument("--json", action="store_true",
@@ -210,7 +226,8 @@ def main() -> int:
                  for e in args.ext.split(",") if e.strip())
     if not exts:
         parser.error("--ext must list at least one extension")
-    files = collect_files(args.target, args.recursive, exts)
+    files = collect_files(args.target, args.recursive, exts,
+                          include_hidden=args.all)
     if not files:
         print("error: no readable files found", file=sys.stderr)
         return 1

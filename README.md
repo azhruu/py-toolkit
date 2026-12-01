@@ -16,12 +16,12 @@
 | `dirsize.py` | Reports the biggest folders and files in a tree with scaled bars. `--top N`, `--depth N`, `--min-size 10MB`, `--files-only` / `--dirs-only`, `--all` for hidden files. Read-only; symlinks never followed. |
 | `imgshrink.py` | Batch-resizes images with the standard library only — PNG and BMP are resized for real; JPEG/GIF/WebP are reported and skipped (they need Pillow). `--width` / `--height` / `--max` / `--scale`, `--out`, `--suffix`, `--in-place`, `--dry-run`, `--recursive`. Never overwrites by accident. |
 | `toolkit.py` | One front door for all six tools: run it with no arguments for an interactive menu, or `toolkit.py <tool> [args]` to run a tool directly (args pass straight through) — a tool's menu number works too (`toolkit.py 1 …` runs organize). A mistyped tool name gets a “did you mean …?” hint; in the menu, leaving a required folder blank cancels back to the menu instead of running the tool with no arguments (Ctrl-C / Ctrl-D at a prompt does the same), a blank answer at the tool prompt quits cleanly, and paths with spaces can be quoted (`"My Photos"`) so they stay one argument. |
-| `textstats.py` | Word/line/reading-time stats for text & markdown files. Markdown-aware (code blocks, links, headings and emphasis stripped before counting), `--recursive` folder scans, `--top N` most common words, `--wpm`, `--json`, `--raw`. Read-only. |
+| `textstats.py` | Word/line/reading-time stats for text & markdown files. Markdown-aware (code blocks, links, headings and emphasis stripped before counting), `--recursive` folder scans, `--top N` most common words, `--wpm`, `--json`, `--raw`. Hidden files and folders are skipped in folder scans unless `--all` is given. Read-only. |
 
 ## Usage
 
 ```bash
-python -m unittest discover -s tests -v   # run the test suite (230 tests)
+python -m unittest discover -s tests -v   # run the test suite (237 tests)
 python toolkit.py                              # interactive menu for all tools
 python toolkit.py --help                         # full usage: direct mode, examples, tool list
 python toolkit.py --version                      # show the toolkit version
