@@ -163,6 +163,18 @@ class TestBuildArgs(unittest.TestCase):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md", "--all"])
 
+    def test_dirsize_all_prompt_adds_flag(self):
+        answers = iter(["/tmp/downloads", "", "", "y"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("dirsize"),
+                             ["/tmp/downloads", "--all"])
+
+    def test_dirsize_all_prompt_blank_skips_flag(self):
+        answers = iter(["/tmp/downloads", "", "", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("dirsize"),
+                             ["/tmp/downloads"])
+
     def test_textstats_all_prompt_blank_skips_flag(self):
         answers = iter(["notes.md", "", "", "n", "", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):

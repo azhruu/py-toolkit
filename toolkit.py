@@ -82,6 +82,7 @@ PROMPTS = {
         ("Folder to measure", None, ""),
         ("How many entries to show (blank = 10)", "--top", ""),
         ("Only show entries at least this big, e.g. 10MB (blank = all)", "--min-size", ""),
+        ("Include hidden files and folders? [y/N]", "--all", "n"),
     ],
     "imgshrink": [
         ("Image file(s) or folder, space-separated", None, ""),
