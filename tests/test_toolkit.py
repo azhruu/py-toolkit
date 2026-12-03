@@ -205,6 +205,18 @@ class TestBuildArgs(unittest.TestCase):
             self.assertEqual(toolkit.build_args("organize"),
                              ["My Downloads"])
 
+    def test_imgshrink_height_prompt_passed_through(self):
+        answers = iter(["photo.png", "", "600", "", "", "", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("imgshrink"),
+                             ["photo.png", "--height", "600"])
+
+    def test_imgshrink_height_prompt_blank_skips_flag(self):
+        answers = iter(["photo.png", "800", "", "", "", "", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("imgshrink"),
+                             ["photo.png", "--width", "800"])
+
     def test_multiple_files_still_split(self):
         answers = iter(["a.md b.txt", "", "", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):

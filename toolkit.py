@@ -87,6 +87,7 @@ PROMPTS = {
     "imgshrink": [
         ("Image file(s) or folder, space-separated", None, ""),
         ("Resize to width in px (blank = none)", "--width", ""),
+        ("…or height in px (blank = none)", "--height", ""),
         ("…or longest side in px (blank = none)", "--max", ""),
         ("…or scale factor, e.g. 0.5 (blank = none)", "--scale", ""),
         ("Folder for resized copies (blank = next to original)", "--out", ""),
