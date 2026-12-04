@@ -199,6 +199,20 @@ class TestBuildArgs(unittest.TestCase):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md", "--wpm", "250"])
 
+    def test_rename_start_and_width_prompts_passed_through(self):
+        answers = iter(["/tmp/photos", "", "", "y", "10", "2", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("rename"),
+                             ["/tmp/photos", "--numbering",
+                              "--start", "10", "--width", "2"])
+
+    def test_rename_start_and_width_blank_skipped(self):
+        answers = iter(["/tmp/photos", "vacay-", "", "y", "", "", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("rename"),
+                             ["/tmp/photos", "--prefix", "vacay-",
+                              "--numbering"])
+
     def test_quoted_folder_with_spaces_stays_one_arg(self):
         answers = iter(['"My Downloads"', "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):

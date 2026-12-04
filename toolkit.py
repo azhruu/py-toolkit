@@ -76,6 +76,8 @@ PROMPTS = {
         ("Prefix to add (blank = none)", "--prefix", ""),
         ("Replace OLD:NEW, comma-separated (blank = none)", "--replace", ""),
         ("Add _001, _002 numbering? [y/N]", "--numbering", "n"),
+        ("First number when numbering (blank = 1)", "--start", ""),
+        ("Zero-padding width when numbering (blank = 3)", "--width", ""),
         ("Preview only, rename nothing? [y/N]", "--dry-run", "n"),
     ],
     "dirsize": [
