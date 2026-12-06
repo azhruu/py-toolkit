@@ -99,6 +99,7 @@ PROMPTS = {
     "textstats": [
         ("File(s) or folder, space-separated", None, ""),
         ("How many top words to show (blank = 5)", "--top", ""),
+        ("Keep common words (the, and, of) in the top-words list? [y/N]", "--keep-stopwords", "n"),
         ("Reading speed in words per minute (blank = 200)", "--wpm", ""),
         ("Scan subfolders too? [y/N]", "--recursive", "n"),
         ("Include hidden files and folders? [y/N]", "--all", "n"),
@@ -183,7 +184,7 @@ def build_args(name: str) -> list[str] | None:
             continue
         if flag is None:
             args.extend(split_positional(answer))
-        elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune", "--all"):
+        elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune", "--all", "--keep-stopwords"):
             if answer.lower().startswith("y"):
                 args.append(flag)
         elif flag == "--replace":

@@ -158,7 +158,7 @@ class TestBuildArgs(unittest.TestCase):
                              ["/tmp/downloads"])
 
     def test_textstats_all_prompt_adds_flag(self):
-        answers = iter(["notes.md", "", "", "n", "y", "n"])
+        answers = iter(["notes.md", "", "n", "", "n", "y", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md", "--all"])
@@ -188,28 +188,40 @@ class TestBuildArgs(unittest.TestCase):
                              ["/tmp/downloads", "--top", "5"])
 
     def test_textstats_all_prompt_blank_skips_flag(self):
-        answers = iter(["notes.md", "", "", "n", "", "n"])
+        answers = iter(["notes.md", "", "n", "", "n", "", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md"])
 
     def test_blank_optional_flags_are_skipped(self):
-        answers = iter(["notes.md", "", "", "n", "n", "y"])
+        answers = iter(["notes.md", "", "n", "", "n", "n", "y"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md", "--json"])
 
     def test_top_words_prompt_passed_through(self):
-        answers = iter(["notes.md", "10", "", "n", "n", "n"])
+        answers = iter(["notes.md", "10", "n", "", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md", "--top", "10"])
 
     def test_wpm_prompt_passed_through(self):
-        answers = iter(["notes.md", "", "250", "n", "n", "n"])
+        answers = iter(["notes.md", "", "n", "250", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["notes.md", "--wpm", "250"])
+
+    def test_textstats_keep_stopwords_prompt_adds_flag(self):
+        answers = iter(["notes.md", "", "y", "", "n", "n", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("textstats"),
+                             ["notes.md", "--keep-stopwords"])
+
+    def test_textstats_keep_stopwords_prompt_blank_skips_flag(self):
+        answers = iter(["notes.md", "", "", "", "n", "n", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("textstats"),
+                             ["notes.md"])
 
     def test_rename_start_and_width_prompts_passed_through(self):
         answers = iter(["/tmp/photos", "", "", "y", "10", "2", "n"])
@@ -244,7 +256,7 @@ class TestBuildArgs(unittest.TestCase):
                              ["photo.png", "--width", "800"])
 
     def test_multiple_files_still_split(self):
-        answers = iter(["a.md b.txt", "", "", "n", "n", "n"])
+        answers = iter(["a.md b.txt", "", "n", "", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("textstats"),
                              ["a.md", "b.txt"])
