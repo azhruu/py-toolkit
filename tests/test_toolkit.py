@@ -164,28 +164,46 @@ class TestBuildArgs(unittest.TestCase):
                              ["notes.md", "--all"])
 
     def test_dirsize_all_prompt_adds_flag(self):
-        answers = iter(["/tmp/downloads", "", "", "", "y"])
+        answers = iter(["/tmp/downloads", "", "", "", "y", ""])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("dirsize"),
                              ["/tmp/downloads", "--all"])
 
     def test_dirsize_all_prompt_blank_skips_flag(self):
-        answers = iter(["/tmp/downloads", "", "", "", "n"])
+        answers = iter(["/tmp/downloads", "", "", "", "n", ""])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("dirsize"),
                              ["/tmp/downloads"])
 
     def test_dirsize_depth_prompt_passed_through(self):
-        answers = iter(["/tmp/downloads", "", "3", "", "n"])
+        answers = iter(["/tmp/downloads", "", "3", "", "n", ""])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("dirsize"),
                              ["/tmp/downloads", "--depth", "3"])
 
     def test_dirsize_depth_prompt_blank_skips_flag(self):
-        answers = iter(["/tmp/downloads", "5", "", "", "n"])
+        answers = iter(["/tmp/downloads", "5", "", "", "n", ""])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("dirsize"),
                              ["/tmp/downloads", "--top", "5"])
+
+    def test_dirsize_files_only_prompt_adds_flag(self):
+        answers = iter(["/tmp/downloads", "", "", "", "n", "f"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("dirsize"),
+                             ["/tmp/downloads", "--files-only"])
+
+    def test_dirsize_dirs_only_prompt_adds_flag(self):
+        answers = iter(["/tmp/downloads", "", "", "", "n", "d"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("dirsize"),
+                             ["/tmp/downloads", "--dirs-only"])
+
+    def test_dirsize_files_or_dirs_blank_shows_both(self):
+        answers = iter(["/tmp/downloads", "", "", "", "n", ""])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("dirsize"),
+                             ["/tmp/downloads"])
 
     def test_textstats_all_prompt_blank_skips_flag(self):
         answers = iter(["notes.md", "", "n", "", "n", "", "n"])

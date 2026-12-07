@@ -86,6 +86,8 @@ PROMPTS = {
         ("How deep into subfolders (blank = 2)", "--depth", ""),
         ("Only show entries at least this big, e.g. 10MB (blank = all)", "--min-size", ""),
         ("Include hidden files and folders? [y/N]", "--all", "n"),
+        ("Show only files or only folders? [f/d, blank = both]",
+         "--files-only/--dirs-only", ""),
     ],
     "imgshrink": [
         ("Image file(s) or folder, space-separated", None, ""),
@@ -187,6 +189,15 @@ def build_args(name: str) -> list[str] | None:
         elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune", "--all", "--keep-stopwords"):
             if answer.lower().startswith("y"):
                 args.append(flag)
+        elif flag == "--files-only/--dirs-only":
+            # dirsize's two lists are mutually exclusive, so one prompt
+            # covers both: "f" / "d" pass the matching flag, anything
+            # else (blank included) shows both lists.
+            choice = answer.lower()
+            if choice.startswith("f"):
+                args.append("--files-only")
+            elif choice.startswith("d"):
+                args.append("--dirs-only")
         elif flag == "--replace":
             for spec in answer.split(","):
                 spec = spec.strip()
