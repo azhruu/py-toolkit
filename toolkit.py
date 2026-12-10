@@ -96,6 +96,7 @@ PROMPTS = {
         ("…or longest side in px (blank = none)", "--max", ""),
         ("…or scale factor, e.g. 0.5 (blank = none)", "--scale", ""),
         ("Folder for resized copies (blank = next to original)", "--out", ""),
+        ("Resize the originals in place instead? [y/N]", "--in-place", "n"),
         ("Scan subfolders too? [y/N]", "--recursive", "n"),
         ("Preview only, write nothing? [y/N]", "--dry-run", "n"),
     ],
@@ -187,7 +188,7 @@ def build_args(name: str) -> list[str] | None:
             continue
         if flag is None:
             args.extend(split_positional(answer))
-        elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune", "--all", "--keep-stopwords"):
+        elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune", "--all", "--keep-stopwords", "--in-place"):
             if answer.lower().startswith("y"):
                 args.append(flag)
         elif flag == "--files-only/--dirs-only":
