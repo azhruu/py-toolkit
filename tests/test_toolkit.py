@@ -262,49 +262,65 @@ class TestBuildArgs(unittest.TestCase):
                              ["My Downloads"])
 
     def test_imgshrink_height_prompt_passed_through(self):
-        answers = iter(["photo.png", "", "600", "", "", "", "n", "n", "n", "n"])
+        answers = iter(["photo.png", "", "600", "", "", "", "", "n", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("imgshrink"),
                              ["photo.png", "--height", "600"])
 
     def test_imgshrink_height_prompt_blank_skips_flag(self):
-        answers = iter(["photo.png", "800", "", "", "", "", "n", "n", "n", "n"])
+        answers = iter(["photo.png", "800", "", "", "", "", "", "n", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("imgshrink"),
                              ["photo.png", "--width", "800"])
 
     def test_imgshrink_recursive_prompt_adds_flag(self):
-        answers = iter(["photos", "", "", "1200", "", "", "n", "n", "y", "n"])
+        answers = iter(["photos", "", "", "1200", "", "", "", "n", "n", "y", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("imgshrink"),
                              ["photos", "--max", "1200", "--recursive"])
 
     def test_imgshrink_recursive_prompt_blank_skips_flag(self):
-        answers = iter(["photos", "", "", "1200", "", "", "n", "n", "", "n"])
+        answers = iter(["photos", "", "", "1200", "", "", "", "n", "n", "", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("imgshrink"),
                              ["photos", "--max", "1200"])
 
     def test_imgshrink_in_place_prompt_adds_flag(self):
-        answers = iter(["photo.png", "800", "", "", "", "", "y", "n", "n", "n"])
+        answers = iter(["photo.png", "800", "", "", "", "", "", "y", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("imgshrink"),
                              ["photo.png", "--width", "800", "--in-place"])
 
     def test_imgshrink_in_place_prompt_blank_skips_flag(self):
-        answers = iter(["photo.png", "800", "", "", "", "", "", "n", "n", "n"])
+        answers = iter(["photo.png", "800", "", "", "", "", "", "", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("imgshrink"),
                              ["photo.png", "--width", "800"])
 
     def test_imgshrink_force_prompt_adds_flag(self):
-        answers = iter(["photo.png", "800", "", "", "", "", "n", "y", "n", "n"])
+        answers = iter(["photo.png", "800", "", "", "", "", "", "n", "y", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("imgshrink"),
                              ["photo.png", "--width", "800", "--force"])
 
     def test_imgshrink_force_prompt_blank_skips_flag(self):
-        answers = iter(["photo.png", "800", "", "", "", "", "n", "", "n", "n"])
+        answers = iter(["photo.png", "800", "", "", "", "", "", "n", "", "n", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("imgshrink"),
+                             ["photo.png", "--width", "800"])
+
+    def test_imgshrink_suffix_prompt_passed_through(self):
+        answers = iter(["photo.png", "800", "", "", "", "", "-web",
+                        "n", "n", "n", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            # "=" form, so argparse doesn't read "-web" as an option
+            self.assertEqual(toolkit.build_args("imgshrink"),
+                             ["photo.png", "--width", "800",
+                              "--suffix=-web"])
+
+    def test_imgshrink_suffix_prompt_blank_skips_flag(self):
+        answers = iter(["photo.png", "800", "", "", "", "", "",
+                        "n", "n", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("imgshrink"),
                              ["photo.png", "--width", "800"])

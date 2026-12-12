@@ -96,6 +96,7 @@ PROMPTS = {
         ("…or longest side in px (blank = none)", "--max", ""),
         ("…or scale factor, e.g. 0.5 (blank = none)", "--scale", ""),
         ("Folder for resized copies (blank = next to original)", "--out", ""),
+        ("Suffix for resized copies (blank = -small)", "--suffix", ""),
         ("Resize the originals in place instead? [y/N]", "--in-place", "n"),
         ("Overwrite an existing resized copy? [y/N]", "--force", "n"),
         ("Scan subfolders too? [y/N]", "--recursive", "n"),
@@ -201,6 +202,11 @@ def build_args(name: str) -> list[str] | None:
                 args.append("--files-only")
             elif choice.startswith("d"):
                 args.append("--dirs-only")
+        elif flag == "--suffix":
+            # A suffix usually starts with "-" ("-web"), which argparse
+            # would read as a new option after a bare "--suffix"; the
+            # "=" form keeps it as the value.
+            args.append(f"--suffix={answer}")
         elif flag == "--replace":
             for spec in answer.split(","):
                 spec = spec.strip()
