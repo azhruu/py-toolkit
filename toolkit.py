@@ -109,6 +109,8 @@ PROMPTS = {
         ("Reading speed in words per minute (blank = 200)", "--wpm", ""),
         ("Scan subfolders too? [y/N]", "--recursive", "n"),
         ("Include hidden files and folders? [y/N]", "--all", "n"),
+        ("Extensions for folder scans, comma-separated "
+         "(blank = .txt,.md,.markdown,.rst)", "--ext", ""),
         ("Machine-readable JSON output? [y/N]", "--json", "n"),
     ],
 }
