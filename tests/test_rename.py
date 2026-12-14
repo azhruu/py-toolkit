@@ -150,6 +150,35 @@ class TestRenameEndToEnd(unittest.TestCase):
         self.assertEqual(rename(self.folder, "", [], False, 1, 3), 0)
         self.assertEqual(self._names(), ["a.txt"])
 
+    def test_start_width_without_numbering_says_so(self):
+        # --start/--width alone used to be silently ignored; the run
+        # now notes they only apply with --numbering.
+        from contextlib import redirect_stdout
+        import io
+        self._write("a.txt")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(
+                rename(self.folder, "pre-", [], False, 5, 2,
+                       numbering_options_given=True), 0)
+        self.assertIn("--start and --width only apply with --numbering",
+                      out.getvalue())
+        self.assertEqual(self._names(), ["pre-a.txt"])
+
+    def test_no_note_when_numbering_or_options_not_given(self):
+        from contextlib import redirect_stdout
+        import io
+        self._write("a.txt")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rename(self.folder, "", [], True, 5, 2,
+                   numbering_options_given=True)
+        self.assertNotIn("only apply with --numbering", out.getvalue())
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rename(self.folder, "pre-", [], False, 1, 3)
+        self.assertNotIn("only apply with --numbering", out.getvalue())
+
     def test_not_a_folder_returns_1(self):
         self.assertEqual(
             rename(self.folder / "missing", "pre-", [], False, 1, 3), 1)

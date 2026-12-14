@@ -12,6 +12,8 @@ replace (on the stem, in the order given), then prefix, then numbering.
 Numbering appends _001, _002, ... (zero-padded to --width) in sorted
 filename order, starting at --start.
 
+--start and --width only take effect with --numbering; given without
+it, a note says so instead of silently ignoring them.
 Safe by default: --dry-run previews everything and moves nothing;
 real runs never overwrite — a name clash gets a numeric suffix
 ("name (1).ext"), exactly like organize.py. Files whose new name
@@ -62,7 +64,8 @@ def unique_dest(dest: Path, planned: set[str], item: Path) -> Path:
 
 def rename(folder: Path, prefix: str, replaces: list[tuple[str, str]],
            numbering: bool, start: int, width: int,
-           dry_run: bool = False) -> int:
+           dry_run: bool = False,
+           numbering_options_given: bool = False) -> int:
     if not folder.is_dir():
         print(f"error: {folder} is not a folder", file=sys.stderr)
         return 1
@@ -87,6 +90,12 @@ def rename(folder: Path, prefix: str, replaces: list[tuple[str, str]],
         renamed += 1
     print(f"\n{'Would rename' if dry_run else 'Renamed'} {renamed} file(s)"
           + (f", {skipped} unchanged." if skipped else "."))
+    if numbering_options_given and not numbering:
+        # --start/--width on their own are a silent no-op without this:
+        # say so, so a user who set them isn't left wondering why no
+        # numbers appeared (the menu asks for them either way).
+        print("note: --start and --width only apply with --numbering; "
+              "no numbers were added.")
     return 0
 
 
@@ -100,19 +109,23 @@ def main() -> int:
                         help="replace OLD with NEW in each stem (repeatable)")
     parser.add_argument("--numbering", action="store_true",
                         help="append _001, _002, ... in sorted filename order")
-    parser.add_argument("--start", type=int, default=1,
+    parser.add_argument("--start", type=int, default=None,
                         help="first number when --numbering (default: 1)")
-    parser.add_argument("--width", type=int, default=3,
+    parser.add_argument("--width", type=int, default=None,
                         help="zero-padding width when --numbering (default: 3)")
     parser.add_argument("--dry-run", action="store_true",
                         help="preview only, rename nothing")
     args = parser.parse_args()
     if not args.prefix and not args.replace and not args.numbering:
         parser.error("nothing to do: give --prefix, --replace, or --numbering")
-    if args.start < 0 or args.width < 1:
+    start = 1 if args.start is None else args.start
+    width = 3 if args.width is None else args.width
+    if start < 0 or width < 1:
         parser.error("--start must be >= 0 and --width must be >= 1")
     return rename(Path(args.folder).expanduser(), args.prefix, args.replace,
-                  args.numbering, args.start, args.width, dry_run=args.dry_run)
+                  args.numbering, start, width, dry_run=args.dry_run,
+                  numbering_options_given=args.start is not None
+                  or args.width is not None)
 
 
 if __name__ == "__main__":
