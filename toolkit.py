@@ -112,6 +112,7 @@ PROMPTS = {
         ("Extensions for folder scans, comma-separated "
          "(blank = .txt,.md,.markdown,.rst)", "--ext", ""),
         ("Machine-readable JSON output? [y/N]", "--json", "n"),
+        ("Count markdown markup as written, do not strip it? [y/N]", "--raw", "n"),
     ],
 }
 
@@ -192,7 +193,7 @@ def build_args(name: str) -> list[str] | None:
             continue
         if flag is None:
             args.extend(split_positional(answer))
-        elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune", "--all", "--keep-stopwords", "--in-place", "--force"):
+        elif flag in ("--dry-run", "--numbering", "--recursive", "--json", "--prune", "--all", "--keep-stopwords", "--in-place", "--force", "--raw"):
             if answer.lower().startswith("y"):
                 args.append(flag)
         elif flag == "--files-only/--dirs-only":
