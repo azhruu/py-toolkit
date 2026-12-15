@@ -491,6 +491,39 @@ class TestImgshrinkDriver(unittest.TestCase):
         self.assertEqual(imgshrink([str(self.folder)], _args(width=1)), 0)
         self.assertTrue((self.folder / "ok-small.png").exists())
 
+    def test_in_place_notes_ignored_suffix_and_force(self):
+        # --suffix/--force only affect resized copies; with --in-place
+        # they used to be silently ignored, so imgshrink now notes it.
+        from contextlib import redirect_stdout
+        import io
+        rows = [[(1, 2, 3), (4, 5, 6)], [(7, 8, 9), (10, 11, 12)]]
+        (self.folder / "ok.png").write_bytes(encode_png(rows, False))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(imgshrink(
+                [str(self.folder)],
+                _args(width=1, in_place=True, suffix="-web",
+                      suffix_given=True, force=True)), 0)
+        self.assertIn("--suffix and --force only apply to resized copies",
+                      out.getvalue())
+        self.assertFalse((self.folder / "ok-web.png").exists())
+
+    def test_no_note_without_in_place_or_options(self):
+        from contextlib import redirect_stdout
+        import io
+        rows = [[(1, 2, 3), (4, 5, 6)], [(7, 8, 9), (10, 11, 12)]]
+        (self.folder / "ok.png").write_bytes(encode_png(rows, False))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            imgshrink([str(self.folder)],
+                      _args(width=1, suffix="-web", suffix_given=True,
+                            force=True))
+        self.assertNotIn("only apply to resized copies", out.getvalue())
+        out = io.StringIO()
+        with redirect_stdout(out):
+            imgshrink([str(self.folder)], _args(width=1, in_place=True))
+        self.assertNotIn("only apply to resized copies", out.getvalue())
+
     def test_error_returns_one(self):
         bad = self.folder / "broken.png"
         bad.write_bytes(b"\x89PNG\r\n\x1a\n" + b"garbagegarbage")

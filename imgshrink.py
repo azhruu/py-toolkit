@@ -351,6 +351,21 @@ def collect(paths, recursive: bool):
 
 
 def imgshrink(paths, args) -> int:
+    if args.in_place:
+        # --suffix names the resized copy and --force overwrites an
+        # existing one; in place there is no copy, so say so instead of
+        # silently ignoring them (the menu asks for both either way).
+        ignored = []
+        if getattr(args, "suffix_given", False):
+            ignored.append("--suffix")
+        if args.force:
+            ignored.append("--force")
+        if ignored:
+            verb = "applies" if len(ignored) == 1 else "apply"
+            pronoun = "it was" if len(ignored) == 1 else "both were"
+            print(f"note: {' and '.join(ignored)} only {verb} to resized "
+                  "copies; with --in-place the originals are overwritten, "
+                  f"so {pronoun} ignored.")
     files = collect(paths, args.recursive)
     if not files:
         print("No image files found.")
@@ -383,7 +398,7 @@ def main() -> int:
                       help="resize by this factor, e.g. 0.5")
     parser.add_argument("--out", help="folder for resized copies "
                         "(default: next to the original)")
-    parser.add_argument("--suffix", default=SUFFIX,
+    parser.add_argument("--suffix", default=None,
                         help=f"added to resized copies (default: {SUFFIX})")
     parser.add_argument("--in-place", action="store_true",
                         help="overwrite the originals instead of copying")
@@ -402,6 +417,11 @@ def main() -> int:
         parser.error("--scale must be greater than 0")
     if args.in_place and args.out:
         parser.error("--in-place cannot be combined with --out")
+    # Remember whether --suffix was typed (even as the default value)
+    # so imgshrink can note it being ignored with --in-place.
+    args.suffix_given = args.suffix is not None
+    if args.suffix is None:
+        args.suffix = SUFFIX
     return imgshrink(args.paths, args)
 
 
