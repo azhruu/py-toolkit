@@ -102,7 +102,8 @@ def report_rows(entries, root: Path, largest: int):
 
 def dirsize(root: Path, top: int = 10, depth: int = 2,
             min_size: int = 0, include_hidden: bool = False,
-            files_only: bool = False, dirs_only: bool = False) -> int:
+            files_only: bool = False, dirs_only: bool = False,
+            depth_given: bool = False) -> int:
     if not root.is_dir():
         print(f"error: {root} is not a folder", file=sys.stderr)
         return 1
@@ -138,6 +139,13 @@ def dirsize(root: Path, top: int = 10, depth: int = 2,
             report_rows(dirs[:top], root, dirs[0][1])
         else:
             print("  (none)")
+    if depth_given and files_only:
+        # --depth only limits the folder list, so with --files-only it
+        # is a silent no-op without this: say so, so a user who set it
+        # isn't left wondering why the file list didn't change (the
+        # menu asks for a depth either way).
+        print("\nnote: --depth only limits the folder list; "
+              "with --files-only it has no effect.")
     return 0
 
 
@@ -147,7 +155,7 @@ def main() -> int:
     parser.add_argument("folder", help="folder to measure")
     parser.add_argument("--top", type=int, default=10,
                         help="entries per list (default 10)")
-    parser.add_argument("--depth", type=int, default=2,
+    parser.add_argument("--depth", type=int, default=None,
                         help="how deep to list folders (default 2)")
     parser.add_argument("--min-size", default="0",
                         help="ignore entries smaller than this, e.g. 10MB")
@@ -161,16 +169,18 @@ def main() -> int:
     args = parser.parse_args()
     if args.top < 1:
         parser.error("--top must be at least 1")
-    if args.depth < 1:
+    depth = 2 if args.depth is None else args.depth
+    if depth < 1:
         parser.error("--depth must be at least 1")
     try:
         min_size = parse_size(args.min_size)
     except ValueError as exc:
         parser.error(str(exc))
     return dirsize(Path(args.folder).expanduser(), top=args.top,
-                   depth=args.depth, min_size=min_size,
+                   depth=depth, min_size=min_size,
                    include_hidden=args.all, files_only=args.files_only,
-                   dirs_only=args.dirs_only)
+                   dirs_only=args.dirs_only,
+                   depth_given=args.depth is not None)
 
 
 if __name__ == "__main__":

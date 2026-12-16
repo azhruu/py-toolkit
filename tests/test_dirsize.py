@@ -158,6 +158,19 @@ class TestDirsizeReport(unittest.TestCase):
         self.assertIn("Biggest folders", dirs_out)
         self.assertNotIn("Biggest files", dirs_out)
 
+    def test_depth_with_files_only_says_so(self):
+        # --depth only limits the folder list; with --files-only an
+        # explicit depth (even the default 2) must not be silently
+        # ignored — the menu asks for a depth either way.
+        _, out = self.run_report(files_only=True, depth=2, depth_given=True)
+        self.assertIn("note: --depth only limits the folder list", out)
+        _, out = self.run_report(files_only=True)
+        self.assertNotIn("note: --depth", out)
+        _, out = self.run_report(depth=1, depth_given=True)
+        self.assertNotIn("note: --depth", out)
+        _, out = self.run_report(dirs_only=True, depth=1, depth_given=True)
+        self.assertNotIn("note: --depth", out)
+
     def test_not_a_folder_returns_one(self):
         out = io.StringIO()
         err = io.StringIO()
