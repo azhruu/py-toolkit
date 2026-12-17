@@ -151,6 +151,35 @@ def collect_files(targets, recursive: bool, exts,
     return sorted(set(found))
 
 
+def folder_scan_note(targets, recursive: bool, include_hidden: bool,
+                     ext_given: bool):
+    """Note for folder-scan flags that cannot apply, or None.
+
+    --recursive, --all and --ext only shape folder scans, so when
+    every existing target is a file named directly they are silent
+    no-ops (the interactive menu asks for them either way). Say so
+    instead of leaving the user wondering why nothing changed.
+    """
+    flags = []
+    if recursive:
+        flags.append("--recursive")
+    if include_hidden:
+        flags.append("--all")
+    if ext_given:
+        flags.append("--ext")
+    if not flags:
+        return None
+    paths = [Path(t).expanduser() for t in targets]
+    if any(path.is_dir() for path in paths):
+        return None
+    if not any(path.is_file() for path in paths):
+        return None
+    verb = "applies" if len(flags) == 1 else "apply"
+    pronoun = "it was" if len(flags) == 1 else "they were"
+    return (f"note: {' and '.join(flags)} only {verb} to folder scans; "
+            f"every target is a file, so {pronoun} ignored.")
+
+
 def total_stats(results: list) -> dict:
     """Sum the numeric stats of several per-file results."""
     total = {
@@ -199,7 +228,7 @@ def main() -> int:
                         help="file(s) or folder(s) to measure")
     parser.add_argument("--recursive", action="store_true",
                         help="descend into subfolders of folder targets")
-    parser.add_argument("--ext", default=",".join(DEFAULT_EXTS),
+    parser.add_argument("--ext", default=None,
                         help="comma-separated extensions for folder targets"
                         " (default: .txt,.md,.markdown,.rst)")
     parser.add_argument("--top", type=int, default=5,
@@ -221,11 +250,17 @@ def main() -> int:
         parser.error("--top must be 0 or more")
     if args.wpm < 1:
         parser.error("--wpm must be at least 1")
+    ext_text = ",".join(DEFAULT_EXTS) if args.ext is None else args.ext
     exts = tuple(e.strip().lower() if e.strip().startswith(".")
                  else "." + e.strip().lower()
-                 for e in args.ext.split(",") if e.strip())
+                 for e in ext_text.split(",") if e.strip())
     if not exts:
         parser.error("--ext must list at least one extension")
+    note = folder_scan_note(args.target, args.recursive, args.all,
+                            ext_given=args.ext is not None)
+    if note:
+        # stderr, so --json output on stdout stays machine-readable.
+        print(note, file=sys.stderr)
     files = collect_files(args.target, args.recursive, exts,
                           include_hidden=args.all)
     if not files:

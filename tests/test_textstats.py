@@ -7,6 +7,7 @@ Run from the repo root:
 
     python -m unittest discover -s tests -v
 """
+import json
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from textstats import (analyze_file, analyze_text, collect_files,
-                       count_paragraphs, count_sentences, reading_time,
+                       count_paragraphs, count_sentences,
+                       folder_scan_note, reading_time,
                        strip_markdown, top_words, total_stats)
 
 
@@ -289,6 +291,51 @@ class TestAllCLI(unittest.TestCase):
                 capture_output=True, text=True)
             self.assertEqual(with_all.returncode, 0)
             self.assertIn(".hidden.md", with_all.stdout)
+
+
+class TestFolderScanNote(unittest.TestCase):
+    def run_cli(self, *args):
+        script = Path(__file__).resolve().parent.parent / "textstats.py"
+        return subprocess.run([sys.executable, str(script), *args],
+                              capture_output=True, text=True)
+
+    def test_note_when_only_file_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            note_file = Path(tmp) / "notes.md"
+            note_file.write_text("hello world")
+            # An explicit --ext equal to the default still counts.
+            result = self.run_cli(str(note_file), "--recursive",
+                                  "--ext", ".txt,.md,.markdown,.rst")
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("note: --recursive and --ext only apply to "
+                          "folder scans", result.stderr)
+            self.assertIn("notes.md", result.stdout)
+
+    def test_note_on_stderr_keeps_json_parseable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            note_file = Path(tmp) / "notes.md"
+            note_file.write_text("hello world")
+            result = self.run_cli(str(note_file), "--all", "--json")
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("note: --all only applies to folder scans",
+                          result.stderr)
+            self.assertEqual(json.loads(result.stdout)[0]["words"], 2)
+
+    def test_no_note_for_folder_or_plain_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "docs"
+            folder.mkdir()
+            (folder / "a.md").write_text("hello world")
+            result = self.run_cli(str(folder), "--recursive", "--all")
+            self.assertEqual(result.returncode, 0)
+            self.assertNotIn("note:", result.stderr)
+            plain = self.run_cli(str(folder / "a.md"))
+            self.assertNotIn("note:", plain.stderr)
+
+    def test_helper_none_without_flags_or_existing_file(self):
+        self.assertIsNone(folder_scan_note(["x.md"], False, False, False))
+        self.assertIsNone(folder_scan_note(
+            ["/nonexistent-xyz.md"], True, False, False))
 
 
 if __name__ == "__main__":
