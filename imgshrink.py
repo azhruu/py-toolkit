@@ -350,7 +350,30 @@ def collect(paths, recursive: bool):
     return files
 
 
+def recursive_note(paths, recursive: bool):
+    """Note for --recursive when it cannot apply, or None.
+
+    --recursive only shapes folder scans, so when every existing
+    target is a file named directly it is a silent no-op (the
+    interactive menu asks about subfolders either way). Say so
+    instead of leaving the user wondering why nothing changed --
+    the same note textstats.py gives for its folder-scan flags.
+    """
+    if not recursive:
+        return None
+    expanded = [Path(raw).expanduser() for raw in paths]
+    if any(path.is_dir() for path in expanded):
+        return None
+    if not any(path.is_file() for path in expanded):
+        return None
+    return ("note: --recursive only applies to folder scans; "
+            "every target is a file, so it was ignored.")
+
+
 def imgshrink(paths, args) -> int:
+    note = recursive_note(paths, args.recursive)
+    if note:
+        print(note)
     if args.in_place:
         # --suffix names the resized copy and --force overwrites an
         # existing one; in place there is no copy, so say so instead of

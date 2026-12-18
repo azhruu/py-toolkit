@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from imgshrink import (
     collect, decode_bmp, decode_png, detect_format, encode_bmp, encode_png,
-    human_size, imgshrink, paeth, png_chunk, resize_pixels, shrink_file,
+    human_size, imgshrink, paeth, png_chunk, recursive_note, resize_pixels,
+    shrink_file,
     target_size, unique_dest,
 )
 
@@ -523,6 +524,41 @@ class TestImgshrinkDriver(unittest.TestCase):
         with redirect_stdout(out):
             imgshrink([str(self.folder)], _args(width=1, in_place=True))
         self.assertNotIn("only apply to resized copies", out.getvalue())
+
+    def test_recursive_with_only_file_targets_says_so(self):
+        # --recursive only shapes folder scans; with a file named
+        # directly it used to be silently ignored (the menu asks
+        # about subfolders either way), so imgshrink now notes it --
+        # and still resizes the file.
+        from contextlib import redirect_stdout
+        import io
+        rows = [[(1, 2, 3), (4, 5, 6)], [(7, 8, 9), (10, 11, 12)]]
+        (self.folder / "ok.png").write_bytes(encode_png(rows, False))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(imgshrink(
+                [str(self.folder / "ok.png")],
+                _args(width=1, recursive=True)), 0)
+        self.assertIn("--recursive only applies to folder scans",
+                      out.getvalue())
+        self.assertTrue((self.folder / "ok-small.png").exists())
+
+    def test_recursive_note_only_when_it_cannot_apply(self):
+        rows = [[(1, 2, 3), (4, 5, 6)], [(7, 8, 9), (10, 11, 12)]]
+        (self.folder / "ok.png").write_bytes(encode_png(rows, False))
+        # A folder target: --recursive applies, no note.
+        self.assertIsNone(recursive_note([str(self.folder)], True))
+        # File plus folder: the folder scan still uses it.
+        self.assertIsNone(recursive_note(
+            [str(self.folder / "ok.png"), str(self.folder)], True))
+        # Not asked for: no note.
+        self.assertIsNone(recursive_note(
+            [str(self.folder / "ok.png")], False))
+        # Nothing exists: collect() already reports the bad path.
+        self.assertIsNone(recursive_note(
+            [str(self.folder / "nope.png")], True))
+        self.assertIn("every target is a file", recursive_note(
+            [str(self.folder / "ok.png")], True))
 
     def test_error_returns_one(self):
         bad = self.folder / "broken.png"
