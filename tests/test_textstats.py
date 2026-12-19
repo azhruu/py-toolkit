@@ -20,7 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from textstats import (analyze_file, analyze_text, collect_files,
                        count_paragraphs, count_sentences,
-                       folder_scan_note, reading_time,
+                       folder_scan_note, keep_stopwords_note,
+                       reading_time,
                        strip_markdown, top_words, total_stats)
 
 
@@ -336,6 +337,42 @@ class TestFolderScanNote(unittest.TestCase):
         self.assertIsNone(folder_scan_note(["x.md"], False, False, False))
         self.assertIsNone(folder_scan_note(
             ["/nonexistent-xyz.md"], True, False, False))
+
+
+class TestKeepStopwordsNote(unittest.TestCase):
+    def run_cli(self, *args):
+        script = Path(__file__).resolve().parent.parent / "textstats.py"
+        return subprocess.run([sys.executable, str(script), *args],
+                              capture_output=True, text=True)
+
+    def test_note_when_top_zero_hides_top_words(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            note_file = Path(tmp) / "notes.md"
+            note_file.write_text("the cat and the dog")
+            result = self.run_cli(str(note_file), "--top", "0",
+                                  "--keep-stopwords", "--json")
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("note: --keep-stopwords only applies to the "
+                          "top-words list", result.stderr)
+            # The note is on stderr, so --json stays parseable.
+            self.assertEqual(json.loads(result.stdout)[0]["top_words"], [])
+
+    def test_no_note_when_top_words_shown_or_flag_absent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            note_file = Path(tmp) / "notes.md"
+            note_file.write_text("the cat and the dog")
+            shown = self.run_cli(str(note_file), "--top", "3",
+                                 "--keep-stopwords")
+            self.assertEqual(shown.returncode, 0)
+            self.assertNotIn("note:", shown.stderr)
+            self.assertIn("the (2)", shown.stdout)
+            absent = self.run_cli(str(note_file), "--top", "0")
+            self.assertNotIn("note:", absent.stderr)
+
+    def test_helper(self):
+        self.assertIn("--top 0", keep_stopwords_note(0, True))
+        self.assertIsNone(keep_stopwords_note(5, True))
+        self.assertIsNone(keep_stopwords_note(0, False))
 
 
 if __name__ == "__main__":

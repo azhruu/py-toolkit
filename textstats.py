@@ -180,6 +180,21 @@ def folder_scan_note(targets, recursive: bool, include_hidden: bool,
             f"every target is a file, so {pronoun} ignored.")
 
 
+def keep_stopwords_note(top: int, keep_stopwords: bool):
+    """Note when --keep-stopwords cannot apply, or None.
+
+    It only shapes the top-words list, so with --top 0 (no top
+    words shown) it is a silent no-op — the interactive menu asks
+    for both either way. Say so instead of leaving the user
+    wondering why nothing changed.
+    """
+    if keep_stopwords and top == 0:
+        return ("note: --keep-stopwords only applies to the top-words "
+                "list; with --top 0 no top words are shown, so it "
+                "was ignored.")
+    return None
+
+
 def total_stats(results: list) -> dict:
     """Sum the numeric stats of several per-file results."""
     total = {
@@ -261,6 +276,9 @@ def main() -> int:
     if note:
         # stderr, so --json output on stdout stays machine-readable.
         print(note, file=sys.stderr)
+    stopwords_note = keep_stopwords_note(args.top, args.keep_stopwords)
+    if stopwords_note:
+        print(stopwords_note, file=sys.stderr)
     files = collect_files(args.target, args.recursive, exts,
                           include_hidden=args.all)
     if not files:
