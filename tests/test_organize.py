@@ -11,7 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from organize import category_for, organize, prune_empty_folders, unique_dest
+from organize import (category_for, folders_that_would_be_pruned, organize,
+                      prune_empty_folders, unique_dest)
 
 
 class TestCategoryFor(unittest.TestCase):
@@ -227,6 +228,64 @@ class TestOrganizePrune(unittest.TestCase):
                                   dry_run=True), 0)
         self.assertTrue((self.folder / "sub" / "photo.jpg").exists())
         self.assertFalse((self.folder / "Images").exists())
+
+    def test_prune_dry_run_previews_folders_it_would_remove(self):
+        import io
+        from contextlib import redirect_stdout
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(organize(self.folder, recursive=True, prune=True,
+                                      dry_run=True), 0)
+        text = out.getvalue()
+        # Deepest first, matching a real prune; keepme holds a hidden
+        # file that stays, so it is never previewed for removal.
+        self.assertIn("would remove empty folder: sub/deep", text)
+        self.assertIn("would remove empty folder: sub\n", text)
+        self.assertLess(text.index("sub/deep"), text.index("folder: sub\n"))
+        self.assertNotIn("keepme", text)
+        self.assertIn("Would remove 2 empty folder(s).", text)
+        self.assertTrue((self.folder / "sub" / "deep" / "notes.txt").exists())
+
+    def test_prune_dry_run_preview_matches_the_real_run(self):
+        import io
+        from contextlib import redirect_stdout
+        out = io.StringIO()
+        with redirect_stdout(out):
+            organize(self.folder, recursive=True, prune=True, dry_run=True)
+        previewed = [line.split(": ", 1)[1] for line in out.getvalue().splitlines()
+                      if line.startswith("would remove empty folder: ")]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            organize(self.folder, recursive=True, prune=True)
+        self.assertEqual(len(previewed), 2)
+        for rel in previewed:
+            self.assertFalse((self.folder / rel).exists())
+        self.assertIn("Removed 2 empty folder(s).", out.getvalue())
+        self.assertTrue((self.folder / "keepme").exists())
+
+    def test_prune_dry_run_never_previews_category_folders(self):
+        (self.folder / "Images").mkdir()  # pre-existing and empty
+        (self.folder / "Other").mkdir()   # the catch-all is a category too
+        import io
+        from contextlib import redirect_stdout
+        out = io.StringIO()
+        with redirect_stdout(out):
+            organize(self.folder, recursive=True, prune=True, dry_run=True)
+        self.assertNotIn("folder: Images", out.getvalue())
+        self.assertNotIn("folder: Other", out.getvalue())
+        # And a real run keeps both, empty or not.
+        organize(self.folder, recursive=True, prune=True)
+        self.assertTrue((self.folder / "Images").exists())
+        self.assertTrue((self.folder / "Other").exists())
+
+    def test_folders_that_would_be_pruned_helper(self):
+        moved = [self.folder / "sub" / "photo.jpg",
+                 self.folder / "sub" / "deep" / "notes.txt"]
+        self.assertEqual(folders_that_would_be_pruned(self.folder, moved),
+                         [self.folder / "sub" / "deep", self.folder / "sub"])
+        # If the deep file stays, neither folder can go.
+        self.assertEqual(
+            folders_that_would_be_pruned(self.folder, moved[:1]), [])
 
     def test_prune_never_removes_category_folders(self):
         images = self.folder / "Images"

@@ -12,6 +12,7 @@ are left alone); without it, only the top level is touched. With
 --prune (and --recursive), folders left empty by the move are removed
 — the folder itself and the category folders are never removed, and a
 folder that still holds anything (even a hidden file) is left alone.
+A --dry-run previews the pruning as well as the moves.
 """
 import argparse
 import shutil
@@ -26,6 +27,11 @@ CATEGORIES = {
     "Archives": {".zip", ".rar", ".7z", ".tar", ".gz"},
     "Code": {".py", ".js", ".java", ".c", ".cpp", ".html", ".css", ".json"},
 }
+
+
+# Every folder organize moves files into, including the catch-all:
+# these are never pruned, even when empty.
+CATEGORY_FOLDERS = set(CATEGORIES) | {"Other"}
 
 
 def category_for(path: Path) -> str:
@@ -80,7 +86,7 @@ def prune_empty_folders(folder: Path) -> int:
     dirs = sorted((p for p in folder.rglob("*") if p.is_dir()),
                   key=lambda p: len(p.parts), reverse=True)
     for d in dirs:
-        if d.parent == folder and d.name in CATEGORIES:
+        if d.parent == folder and d.name in CATEGORY_FOLDERS:
             continue  # a category folder stays even when empty
         try:
             d.rmdir()
@@ -90,13 +96,42 @@ def prune_empty_folders(folder: Path) -> int:
     return removed
 
 
+def folders_that_would_be_pruned(folder: Path, moved) -> list[Path]:
+    """Folders a --prune run would remove, for a --dry-run preview.
+
+    A folder goes only if everything in it is either a file being
+    moved away or a subfolder that would itself be pruned — so a
+    folder holding a hidden file (never moved) or anything else that
+    stays survives, exactly as in prune_empty_folders. The folder
+    itself and the top-level category folders never go. Deepest
+    first, matching the order a real prune removes them in.
+    """
+    moved = set(moved)
+    dirs = sorted((p for p in folder.rglob("*") if p.is_dir()),
+                  key=lambda p: (-len(p.parts), str(p)))
+    would_prune = set()
+    for d in dirs:
+        if d.parent == folder and d.name in CATEGORY_FOLDERS:
+            continue  # a category folder stays even when empty
+        if d.is_symlink():
+            continue  # rmdir cannot remove a symlink either
+        try:
+            entries = list(d.iterdir())
+        except OSError:
+            continue  # unreadable — a real prune would leave it alone
+        if all(entry in moved or entry in would_prune for entry in entries):
+            would_prune.add(d)
+    return [d for d in dirs if d in would_prune]
+
+
 def organize(folder: Path, dry_run: bool = False, recursive: bool = False,
              prune: bool = False) -> int:
     if not folder.is_dir():
         print(f"error: {folder} is not a folder", file=sys.stderr)
         return 1
+    items = collect_files(folder, recursive)
     moved = 0
-    for item in collect_files(folder, recursive):
+    for item in items:
         cat = category_for(item)
         target_dir = folder / cat
         dest = unique_dest(target_dir / item.name)
@@ -107,11 +142,20 @@ def organize(folder: Path, dry_run: bool = False, recursive: bool = False,
             shutil.move(str(item), str(dest))
         moved += 1
     pruned = 0
-    if prune and recursive and not dry_run:
+    preview = []
+    if prune and recursive and dry_run:
+        # Preview the pruning too, not just the moves: which folders
+        # the move would leave empty enough to remove.
+        preview = folders_that_would_be_pruned(folder, items)
+        for d in preview:
+            print(f"would remove empty folder: {d.relative_to(folder)}")
+    elif prune and recursive:
         pruned = prune_empty_folders(folder)
     print(f"\n{'Would move' if dry_run else 'Moved'} {moved} file(s).")
     if pruned:
         print(f"Removed {pruned} empty folder(s).")
+    if prune and recursive and dry_run:
+        print(f"Would remove {len(preview)} empty folder(s).")
     if prune and not recursive:
         # --prune on its own is a silent no-op without this: say so,
         # so a user who asked for pruning isn't left wondering why
