@@ -273,6 +273,66 @@ class TestMoveToCLI(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in folder.iterdir()),
                              ["a.txt", "b.txt"])
 
+    def test_dry_run_previews_moves_and_moves_nothing(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self._folder_with_dupes(tmp)
+            quarantine = Path(tmp) / "dupes"
+            script = Path(__file__).resolve().parent.parent / "dupfinder.py"
+            result = subprocess.run(
+                [sys.executable, str(script), str(folder),
+                 "--move-to", str(quarantine), "--dry-run"],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("would move:", result.stdout)
+            self.assertIn("b.txt", result.stdout)
+            self.assertIn("Would move 1 duplicate file(s)", result.stdout)
+            # Nothing moved and the quarantine folder was not created.
+            self.assertEqual(sorted(p.name for p in folder.iterdir()),
+                             ["a.txt", "b.txt"])
+            self.assertFalse(quarantine.exists())
+
+    def test_dry_run_preview_names_clashes_like_the_real_run(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "src"
+            (folder / "one").mkdir(parents=True)
+            (folder / "two").mkdir()
+            (folder / "keep.txt").write_bytes(b"dup")
+            (folder / "one" / "same.txt").write_bytes(b"dup")
+            (folder / "two" / "same.txt").write_bytes(b"dup")
+            quarantine = Path(tmp) / "dupes"
+            quarantine.mkdir()
+            (quarantine / "same.txt").write_bytes(b"already here")
+            script = Path(__file__).resolve().parent.parent / "dupfinder.py"
+            result = subprocess.run(
+                [sys.executable, str(script), str(folder),
+                 "--move-to", str(quarantine), "--dry-run"],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0)
+            # Existing file takes the plain name, the first extra gets
+            # "(1)" and the second "(2)" — planned destinations count
+            # as taken even though nothing was written.
+            self.assertIn("same (1).txt", result.stdout)
+            self.assertIn("same (2).txt", result.stdout)
+            self.assertIn("Would move 2 duplicate file(s)", result.stdout)
+            self.assertEqual(sorted(p.name for p in quarantine.iterdir()),
+                             ["same.txt"])
+
+    def test_dry_run_without_move_to_says_so(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self._folder_with_dupes(tmp)
+            script = Path(__file__).resolve().parent.parent / "dupfinder.py"
+            result = subprocess.run(
+                [sys.executable, str(script), str(folder), "--dry-run"],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("--dry-run only previews --move-to moves",
+                          result.stdout)
+            self.assertEqual(sorted(p.name for p in folder.iterdir()),
+                             ["a.txt", "b.txt"])
+
 
 if __name__ == "__main__":
     unittest.main()

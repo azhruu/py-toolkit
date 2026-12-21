@@ -146,16 +146,23 @@ class TestBuildArgs(unittest.TestCase):
                              ["/tmp/downloads", "--recursive", "--prune"])
 
     def test_dupfinder_all_prompt_adds_flag(self):
-        answers = iter(["/tmp/downloads", "", "", "y"])
+        answers = iter(["/tmp/downloads", "", "", "n", "y"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("dupfinder"),
                              ["/tmp/downloads", "--all"])
 
     def test_dupfinder_all_prompt_blank_skips_flag(self):
-        answers = iter(["/tmp/downloads", "", "", "n"])
+        answers = iter(["/tmp/downloads", "", "", "n", "n"])
         with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
             self.assertEqual(toolkit.build_args("dupfinder"),
                              ["/tmp/downloads"])
+
+    def test_dupfinder_dry_run_prompt_adds_flag(self):
+        answers = iter(["/tmp/downloads", "", "/tmp/dupes", "y", "n"])
+        with mock.patch.object(toolkit, "ask", side_effect=lambda *a: next(answers)):
+            self.assertEqual(toolkit.build_args("dupfinder"),
+                             ["/tmp/downloads", "--move-to", "/tmp/dupes",
+                              "--dry-run"])
 
     def test_textstats_all_prompt_adds_flag(self):
         answers = iter(["notes.md", "", "n", "", "n", "y", "", "n", "n"])

@@ -2,7 +2,8 @@
 """dupfinder.py — find duplicate files by content hash.
 
 Usage:
-    python dupfinder.py <folder> [--min-size SIZE] [--move-to <folder>] [--all]
+    python dupfinder.py <folder> [--min-size SIZE] [--move-to <folder>]
+                        [--dry-run] [--all]
 
 --min-size takes a plain byte count or a human size like 10KB / 1.5MB
 (the same parsing dirsize.py uses), so `--min-size 10MB` ignores
@@ -18,6 +19,9 @@ group are moved into a quarantine folder, keeping the first file.
 The quarantine folder must be outside the folder being scanned —
 inside it, the moved copies would be found again as duplicates on
 the next run and shuffled around with a "(1)" suffix each time.
+`--dry-run` previews those moves (including the "(1)" clash names)
+without moving anything or creating the quarantine folder, like the
+preview organize.py, rename.py and imgshrink.py already offer.
 
 Example output:
     Found 1 duplicate group, 2 extra file(s), 1.2 MB wasted.
@@ -117,6 +121,8 @@ def main() -> int:
     parser.add_argument("--move-to", metavar="FOLDER",
                         help="move duplicate extras here instead of just listing them "
                         "(must be outside the scanned folder)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="preview the --move-to moves, move nothing")
     parser.add_argument("--all", action="store_true",
                         help="include hidden files and folders (skipped by default)")
     args = parser.parse_args()
@@ -156,21 +162,41 @@ def main() -> int:
     print(f"\nFound {len(groups)} duplicate group(s), "
           f"{extras} extra file(s), {human(wasted)} wasted.")
 
+    if args.dry_run and not args.move_to:
+        # Without --move-to dupfinder only reports, so a preview flag
+        # has nothing to preview; say so instead of silently ignoring
+        # it (the interactive menu asks either way).
+        print("note: --dry-run only previews --move-to moves; without "
+              "--move-to dupfinder only reports, so nothing would move "
+              "anyway.")
     if args.move_to and groups:
         dest_dir = Path(args.move_to).expanduser()
-        dest_dir.mkdir(parents=True, exist_ok=True)
+        if not args.dry_run:
+            dest_dir.mkdir(parents=True, exist_ok=True)
         moved = 0
+        planned = set()
         for group in groups:
             for path in group[1:]:
                 dest = dest_dir / path.name
                 k = 1
-                while dest.exists():
+                # In a dry run nothing lands on disk, so earlier
+                # planned destinations count as taken too — otherwise
+                # two same-named extras would both preview as the
+                # plain name the real run gives only the first.
+                while dest.exists() or dest in planned:
                     dest = dest_dir / f"{path.stem} ({k}){path.suffix}"
                     k += 1
-                shutil.move(str(path), str(dest))
-                print(f"moved: {path}  ->  {dest}")
+                planned.add(dest)
+                if args.dry_run:
+                    print(f"would move: {path}  ->  {dest}")
+                else:
+                    shutil.move(str(path), str(dest))
+                    print(f"moved: {path}  ->  {dest}")
                 moved += 1
-        print(f"Moved {moved} duplicate file(s) to {dest_dir}.")
+        if args.dry_run:
+            print(f"Would move {moved} duplicate file(s) to {dest_dir}.")
+        else:
+            print(f"Moved {moved} duplicate file(s) to {dest_dir}.")
     return 0
 
 

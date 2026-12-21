@@ -69,6 +69,7 @@ PROMPTS = {
         ("Folder to scan (recursively)", None, ""),
         ("Minimum file size (blank = 1 byte, e.g. 10MB)", "--min-size", ""),
         ("Move duplicates to folder (blank = report only)", "--move-to", ""),
+        ("Preview only, move nothing? [y/N]", "--dry-run", "n"),
         ("Include hidden files and folders? [y/N]", "--all", "n"),
     ],
     "rename": [
