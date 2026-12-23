@@ -14,6 +14,10 @@ filename order, starting at --start.
 
 --start and --width only take effect with --numbering; given without
 it, a note says so instead of silently ignoring them.
+A --prefix or --replace containing a path separator ('/' or '\\')
+is refused: it would turn the new name into a path, moving files
+into a subfolder — or, with '../', out of the folder altogether —
+instead of renaming them in place.
 Safe by default: --dry-run previews everything and moves nothing;
 real runs never overwrite — a name clash gets a numeric suffix
 ("name (1).ext"), exactly like organize.py. Files whose new name
@@ -24,6 +28,11 @@ import sys
 from pathlib import Path
 
 
+def contains_separator(text: str) -> bool:
+    """True if text holds a path separator ('/' or '\\', either OS)."""
+    return "/" in text or "\\" in text
+
+
 def parse_replace(spec: str) -> tuple[str, str]:
     if ":" not in spec:
         raise argparse.ArgumentTypeError(
@@ -31,6 +40,14 @@ def parse_replace(spec: str) -> tuple[str, str]:
     old, new = spec.split(":", 1)
     if not old:
         raise argparse.ArgumentTypeError("--replace OLD must not be empty")
+    if contains_separator(old) or contains_separator(new):
+        # A separator in NEW would make the destination a path, so the
+        # "rename" would move the file into a subfolder — or, with
+        # '../', out of the folder being renamed. A separator in OLD
+        # can never match a stem, so it would silently do nothing.
+        raise argparse.ArgumentTypeError(
+            "--replace must not contain path separators ('/' or '\\'): "
+            "files are renamed in place, never moved")
     return old, new
 
 
@@ -68,6 +85,16 @@ def rename(folder: Path, prefix: str, replaces: list[tuple[str, str]],
            numbering_options_given: bool = False) -> int:
     if not folder.is_dir():
         print(f"error: {folder} is not a folder", file=sys.stderr)
+        return 1
+    if contains_separator(prefix) or any(
+            contains_separator(old) or contains_separator(new)
+            for old, new in replaces):
+        # Same guard as parse_replace, for direct callers: a separator
+        # would turn the new name into a path and move the file out of
+        # this folder instead of renaming it in place.
+        print("error: --prefix and --replace must not contain path "
+              "separators ('/' or '\\'): files are renamed in place, "
+              "never moved", file=sys.stderr)
         return 1
     files = [p for p in sorted(folder.iterdir())
              if p.is_file() and not p.name.startswith(".")]
@@ -118,6 +145,10 @@ def main() -> int:
     args = parser.parse_args()
     if not args.prefix and not args.replace and not args.numbering:
         parser.error("nothing to do: give --prefix, --replace, or --numbering")
+    if contains_separator(args.prefix):
+        parser.error("--prefix must not contain path separators "
+                     "('/' or '\\'): files are renamed in place, "
+                     "never moved")
     start = 1 if args.start is None else args.start
     width = 3 if args.width is None else args.width
     if start < 0 or width < 1:

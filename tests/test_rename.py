@@ -32,6 +32,20 @@ class TestParseReplace(unittest.TestCase):
         with self.assertRaises(argparse.ArgumentTypeError):
             parse_replace(":new")
 
+    def test_separator_in_new_raises(self):
+        # '../evil' would move the file out of the folder instead of
+        # renaming it in place.
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_replace("a:../evil")
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_replace("a:sub\\evil")
+
+    def test_separator_in_old_raises(self):
+        # A stem never contains a separator, so this could never match
+        # and would silently do nothing.
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_replace("a/b:c")
+
 
 class TestBuildName(unittest.TestCase):
     def test_replace_only(self):
@@ -178,6 +192,20 @@ class TestRenameEndToEnd(unittest.TestCase):
         with redirect_stdout(out):
             rename(self.folder, "pre-", [], False, 1, 3)
         self.assertNotIn("only apply with --numbering", out.getvalue())
+
+    def test_prefix_with_separator_refused(self):
+        # 'sub/' used to count every file as unchanged (the destination
+        # name still matched) and silently rename nothing.
+        self._write("a.txt")
+        self.assertEqual(rename(self.folder, "sub/", [], False, 1, 3), 1)
+        self.assertEqual(self._names(), ["a.txt"])
+
+    def test_replace_escaping_folder_refused(self):
+        self._write("a.txt")
+        self.assertEqual(
+            rename(self.folder, "", [("a", "../evil")], False, 1, 3), 1)
+        self.assertEqual(self._names(), ["a.txt"])
+        self.assertFalse((self.folder.parent / "evil.txt").exists())
 
     def test_not_a_folder_returns_1(self):
         self.assertEqual(
