@@ -17,7 +17,11 @@ it, a note says so instead of silently ignoring them.
 A --prefix or --replace containing a path separator ('/' or '\\')
 is refused: it would turn the new name into a path, moving files
 into a subfolder — or, with '../', out of the folder altogether —
-instead of renaming them in place.
+instead of renaming them in place. A file whose new stem would be
+empty or start with '.' is skipped and reported: '--replace a:' on
+a.txt would otherwise rename it to the hidden file .txt (and an
+extensionless file to a name like ' (1)'), after which every later
+run would skip it as hidden.
 Safe by default: --dry-run previews everything and moves nothing;
 real runs never overwrite — a name clash gets a numeric suffix
 ("name (1).ext"), exactly like organize.py. Files whose new name
@@ -99,12 +103,22 @@ def rename(folder: Path, prefix: str, replaces: list[tuple[str, str]],
     files = [p for p in sorted(folder.iterdir())
              if p.is_file() and not p.name.startswith(".")]
     planned: set[str] = set()
-    renamed = skipped = 0
+    renamed = skipped = hidden = 0
     number = start if numbering else None
     for item in files:
         stem = build_name(item.stem, prefix, replaces, number, width)
         if number is not None:
             number += 1
+        if not stem or stem.startswith("."):
+            # An empty stem renames a.txt to the hidden file .txt
+            # (and an extensionless file to ' (1)'); a leading '.'
+            # hides it just the same. Either way the file would
+            # vanish from every later run, which skips hidden files,
+            # so leave it where it is and say why.
+            print(f"skipped: {item.name}  ->  {stem}{item.suffix} "
+                  "would become a hidden file")
+            hidden += 1
+            continue
         dest = unique_dest(folder / f"{stem}{item.suffix}", planned, item)
         planned.add(dest.name)
         if dest.name == item.name:
@@ -116,7 +130,9 @@ def rename(folder: Path, prefix: str, replaces: list[tuple[str, str]],
             item.rename(dest)
         renamed += 1
     print(f"\n{'Would rename' if dry_run else 'Renamed'} {renamed} file(s)"
-          + (f", {skipped} unchanged." if skipped else "."))
+          + (f", {skipped} unchanged" if skipped else "")
+          + (f", {hidden} skipped (would become hidden)" if hidden else "")
+          + ".")
     if numbering_options_given and not numbering:
         # --start/--width on their own are a silent no-op without this:
         # say so, so a user who set them isn't left wondering why no

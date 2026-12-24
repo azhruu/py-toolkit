@@ -207,6 +207,31 @@ class TestRenameEndToEnd(unittest.TestCase):
         self.assertEqual(self._names(), ["a.txt"])
         self.assertFalse((self.folder.parent / "evil.txt").exists())
 
+    def test_emptied_stem_skipped_not_hidden(self):
+        # '--replace a:' used to rename a.txt to the hidden file
+        # .txt, and an extensionless file to ' (1)'; both are now
+        # skipped and reported, while other files still rename.
+        from contextlib import redirect_stdout
+        import io
+        self._write("a.txt")
+        self._write("notes")
+        self._write("keep.txt")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(
+                rename(self.folder, "", [("a", ""), ("notes", "")],
+                       False, 1, 3), 0)
+        self.assertIn("would become a hidden file", out.getvalue())
+        self.assertIn("2 skipped (would become hidden)", out.getvalue())
+        self.assertEqual(self._names(), ["a.txt", "keep.txt", "notes"])
+
+    def test_leading_dot_stem_skipped(self):
+        # A prefix or replacement starting with '.' hides the file
+        # just like an empty stem does.
+        self._write("a.txt")
+        self.assertEqual(rename(self.folder, ".", [], False, 1, 3), 0)
+        self.assertEqual(self._names(), ["a.txt"])
+
     def test_not_a_folder_returns_1(self):
         self.assertEqual(
             rename(self.folder / "missing", "pre-", [], False, 1, 3), 1)
