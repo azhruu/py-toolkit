@@ -144,6 +144,17 @@ class TestOrganizeRecursive(unittest.TestCase):
         self.assertEqual(organize(self.folder, recursive=True), 0)
         self.assertTrue((images / "old.jpg").exists())
 
+    def test_files_already_in_other_are_left_alone(self):
+        # "Other" is the catch-all category folder, not a key of
+        # CATEGORIES — re-running --recursive must not re-collect its
+        # files and rename each with a " (1)" suffix against itself.
+        other = self.folder / "Other"
+        other.mkdir()
+        (other / "mystery.xyz").write_bytes(b"m")
+        self.assertEqual(organize(self.folder, recursive=True), 0)
+        self.assertTrue((other / "mystery.xyz").exists())
+        self.assertFalse((other / "mystery (1).xyz").exists())
+
     def test_hidden_nested_files_and_folders_are_skipped(self):
         (self.folder / "sub" / ".secret.txt").write_bytes(b"s")
         hidden = self.folder / ".cache"

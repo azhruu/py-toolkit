@@ -69,8 +69,12 @@ def collect_files(folder: Path, recursive: bool) -> list[Path]:
         rel = p.relative_to(folder)
         if any(part.startswith(".") for part in rel.parts):
             continue
-        if rel.parts[0] in CATEGORIES:
-            continue  # already organized — leave it where it is
+        if rel.parts[0] in CATEGORY_FOLDERS:
+            # Already organized — leave it where it is. CATEGORY_FOLDERS
+            # includes the "Other" catch-all: checking CATEGORIES alone
+            # re-collected Other's files on every run and renamed each
+            # one with a " (1)" clash suffix against itself.
+            continue
         files.append(p)
     return files
 
