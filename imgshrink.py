@@ -6,6 +6,7 @@ Usage:
     python imgshrink.py ~/Photos --max 1200 --out ~/Photos/small --recursive
     python imgshrink.py a.png b.bmp --scale 0.5 --dry-run
     python imgshrink.py photo.png --width 800 --in-place
+    python imgshrink.py ~/Photos --max 1200 --all
 
 Pure standard library — no Pillow, no pip install. The resize itself is
 real (nearest-neighbour resampling), but the formats it can read are
@@ -19,7 +20,11 @@ limited by what the stdlib can decode:
 By default a resized copy is written next to the original with a suffix
 (`photo-small.png`); `--in-place` overwrites the original instead.
 Nothing is ever overwritten by accident — clashing names get a numeric
-suffix, like organize.py. Aspect ratio is always kept.
+suffix, like organize.py. Aspect ratio is always kept. Hidden files
+and folders are skipped in folder scans, like the rest of the
+toolkit — `--all` includes them, the same flag dupfinder.py,
+dirsize.py and textstats.py use. A file named directly on the
+command line is always resized: the user asked for it by name.
 """
 import argparse
 import binascii
@@ -335,7 +340,15 @@ def shrink_file(path: Path, args) -> tuple:
                        f"({human_size(before)} -> {human_size(after)}) {where}")
 
 
-def collect(paths, recursive: bool):
+def collect(paths, recursive: bool, include_hidden: bool = False):
+    """Expand CLI targets (files or folders) into an image file list.
+
+    Folder scans skip hidden files — and files inside hidden
+    folders — unless include_hidden, matching organize.py,
+    rename.py, dirsize.py, dupfinder.py and textstats.py (which all
+    leave hidden files alone by default). A file named directly on
+    the command line is always collected: the user asked for that
+    file by name."""
     files = []
     for raw in paths:
         path = Path(raw).expanduser()
@@ -343,35 +356,47 @@ def collect(paths, recursive: bool):
             files.append(path)
         elif path.is_dir():
             glob = path.rglob("*") if recursive else path.iterdir()
-            files.extend(sorted(p for p in glob
-                                if p.is_file() and p.suffix.lower() in IMAGE_EXTS))
+            files.extend(sorted(
+                p for p in glob
+                if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+                and (include_hidden or not any(
+                    part.startswith(".")
+                    for part in p.relative_to(path).parts))))
         else:
             print(f"error: {path} is not a file or folder", file=sys.stderr)
     return files
 
 
-def recursive_note(paths, recursive: bool):
-    """Note for --recursive when it cannot apply, or None.
+def folder_scan_note(paths, recursive: bool, include_hidden: bool = False):
+    """Note for folder-scan flags that cannot apply, or None.
 
-    --recursive only shapes folder scans, so when every existing
-    target is a file named directly it is a silent no-op (the
-    interactive menu asks about subfolders either way). Say so
-    instead of leaving the user wondering why nothing changed --
+    --recursive and --all only shape folder scans, so when every
+    existing target is a file named directly they are silent
+    no-ops (the interactive menu asks about both either way). Say
+    so instead of leaving the user wondering why nothing changed --
     the same note textstats.py gives for its folder-scan flags.
     """
-    if not recursive:
+    flags = []
+    if recursive:
+        flags.append("--recursive")
+    if include_hidden:
+        flags.append("--all")
+    if not flags:
         return None
     expanded = [Path(raw).expanduser() for raw in paths]
     if any(path.is_dir() for path in expanded):
         return None
     if not any(path.is_file() for path in expanded):
         return None
-    return ("note: --recursive only applies to folder scans; "
-            "every target is a file, so it was ignored.")
+    verb = "applies" if len(flags) == 1 else "apply"
+    pronoun = "it was" if len(flags) == 1 else "they were"
+    return (f"note: {' and '.join(flags)} only {verb} to folder scans; "
+            f"every target is a file, so {pronoun} ignored.")
 
 
 def imgshrink(paths, args) -> int:
-    note = recursive_note(paths, args.recursive)
+    note = folder_scan_note(paths, args.recursive,
+                            include_hidden=getattr(args, "all", False))
     if note:
         print(note)
     if args.in_place:
@@ -389,7 +414,8 @@ def imgshrink(paths, args) -> int:
             print(f"note: {' and '.join(ignored)} only {verb} to resized "
                   "copies; with --in-place the originals are overwritten, "
                   f"so {pronoun} ignored.")
-    files = collect(paths, args.recursive)
+    files = collect(paths, args.recursive,
+                    include_hidden=getattr(args, "all", False))
     if not files:
         print("No image files found.")
         return 0
@@ -429,6 +455,9 @@ def main() -> int:
                         help="overwrite an existing resized copy")
     parser.add_argument("--recursive", action="store_true",
                         help="recurse into subfolders")
+    parser.add_argument("--all", action="store_true",
+                        help="include hidden files and folders in folder scans "
+                        "(skipped by default)")
     parser.add_argument("--dry-run", action="store_true",
                         help="preview only, write nothing")
     args = parser.parse_args()

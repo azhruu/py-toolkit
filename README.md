@@ -14,14 +14,14 @@
 | `dupfinder.py` | Finds duplicate files by content hash (size-grouped first, so big folders stay fast). Reports wasted space; `--move-to` quarantines the extras (`--dry-run` previews those moves, clash names included, and moves nothing; without `--move-to` it says so), nothing is ever deleted (the quarantine folder must be outside the scanned folder, or moved copies would be found again as duplicates); `--min-size 10MB` ignores smaller files; hidden files and folders are skipped unless `--all` is given. |
 | `rename.py` | Batch-renames files with `--prefix`, repeatable `--replace OLD:NEW`, and `--numbering` (`_001`, `_002`, …). `--dry-run` previews; clashes never overwrite; `--start`/`--width` without `--numbering` prints a note instead of being silently ignored; a `--prefix`/`--replace` containing a path separator is refused, so a rename can never move a file out of its folder; a file whose new stem would be empty or start with `.` is skipped and reported instead of being renamed into a hidden file. |
 | `dirsize.py` | Reports the biggest folders and files in a tree with scaled bars. `--top N`, `--depth N`, `--min-size 10MB`, `--files-only` / `--dirs-only`, `--all` for hidden files. Read-only; symlinks never followed. |
-| `imgshrink.py` | Batch-resizes images with the standard library only — PNG and BMP are resized for real; JPEG/GIF/WebP are reported and skipped (they need Pillow). `--width` / `--height` / `--max` / `--scale`, `--out`, `--suffix`, `--in-place`, `--dry-run`, `--recursive` (with only file targets it says `--recursive` was ignored, instead of silently doing nothing). Never overwrites by accident. |
+| `imgshrink.py` | Batch-resizes images with the standard library only — PNG and BMP are resized for real; JPEG/GIF/WebP are reported and skipped (they need Pillow). `--width` / `--height` / `--max` / `--scale`, `--out`, `--suffix`, `--in-place`, `--dry-run`, `--recursive`. Hidden files and folders are skipped in folder scans unless `--all` is given (a hidden file named directly is still resized); with only file targets it says `--recursive` / `--all` were ignored, instead of silently doing nothing. Never overwrites by accident. |
 | `toolkit.py` | One front door for all six tools: run it with no arguments for an interactive menu, or `toolkit.py <tool> [args]` to run a tool directly (args pass straight through) — a tool's menu number works too (`toolkit.py 1 …` runs organize). A mistyped tool name gets a “did you mean …?” hint; in the menu, leaving a required folder blank cancels back to the menu instead of running the tool with no arguments (Ctrl-C / Ctrl-D at a prompt does the same), a blank answer at the tool prompt quits cleanly, and paths with spaces can be quoted (`"My Photos"`) so they stay one argument. |
 | `textstats.py` | Word/line/reading-time stats for text & markdown files. Markdown-aware (code blocks, links, headings and emphasis stripped before counting), `--recursive` folder scans, `--top N` most common words, `--wpm`, `--json`, `--raw`. Hidden files and folders are skipped in folder scans unless `--all` is given; `--recursive`, `--all` and `--ext` given with only file targets print a note (on stderr, so `--json` stays parseable) instead of being silently ignored, as does `--keep-stopwords` with `--top 0`. Read-only. |
 
 ## Usage
 
 ```bash
-python -m unittest discover -s tests -v   # run the test suite (288 tests)
+python -m unittest discover -s tests -v   # run the test suite (297 tests)
 python toolkit.py                              # interactive menu for all tools
 python toolkit.py --help                         # full usage: direct mode, examples, tool list
 python toolkit.py --version                      # show the toolkit version
@@ -42,6 +42,7 @@ python dirsize.py ~/Downloads --top 5 --min-size 10MB  # worst offenders only
 python imgshrink.py ~/Photos --max 1200      # shrink PNG/BMP copies to fit 1200px
 python imgshrink.py photo.png --width 800 --in-place  # resize the original
 python imgshrink.py ~/Photos --scale 0.5 --dry-run    # preview first
+python imgshrink.py ~/Photos --max 1200 --all         # include hidden files/folders
 python textstats.py notes.md                 # words, lines, reading time, top words
 python textstats.py docs/ --recursive        # every text/markdown file in a folder
 python textstats.py a.md b.txt --json        # machine-readable output

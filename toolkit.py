@@ -101,6 +101,7 @@ PROMPTS = {
         ("Resize the originals in place instead? [y/N]", "--in-place", "n"),
         ("Overwrite an existing resized copy? [y/N]", "--force", "n"),
         ("Scan subfolders too? [y/N]", "--recursive", "n"),
+        ("Include hidden files and folders? [y/N]", "--all", "n"),
         ("Preview only, write nothing? [y/N]", "--dry-run", "n"),
     ],
     "textstats": [

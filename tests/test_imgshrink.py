@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from imgshrink import (
     collect, decode_bmp, decode_png, detect_format, encode_bmp, encode_png,
-    human_size, imgshrink, paeth, png_chunk, recursive_note, resize_pixels,
+    folder_scan_note, human_size, imgshrink, paeth, png_chunk, resize_pixels,
     shrink_file,
     target_size, unique_dest,
 )
@@ -28,7 +28,7 @@ def _args(**over):
     """An argparse namespace like main() builds, with the sizing flags."""
     base = dict(scale=None, width=None, height=None, max=None,
                 in_place=False, out=None, suffix="-small", force=False,
-                dry_run=False, recursive=False)
+                dry_run=False, recursive=False, all=False)
     base.update(over)
     return argparse.Namespace(**base)
 
@@ -470,6 +470,35 @@ class TestCollect(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in found),
                          ["a.png", "b.jpg", "d.png"])
 
+    def test_folder_scan_skips_hidden_files_and_folders(self):
+        # imgshrink was the last tool still scanning hidden files in
+        # folder scans, while the rest of the toolkit leaves them
+        # alone by default.
+        (self.folder / ".hidden.png").write_bytes(b"x")
+        secret = self.folder / ".secret"
+        secret.mkdir()
+        (secret / "in.png").write_bytes(b"x")
+        found = collect([str(self.folder)], True)
+        self.assertEqual(sorted(p.name for p in found),
+                         ["a.png", "b.jpg", "d.png"])
+
+    def test_folder_scan_all_includes_hidden(self):
+        (self.folder / ".hidden.png").write_bytes(b"x")
+        secret = self.folder / ".secret"
+        secret.mkdir()
+        (secret / "in.png").write_bytes(b"x")
+        found = collect([str(self.folder)], True, include_hidden=True)
+        self.assertEqual(sorted(p.name for p in found),
+                         [".hidden.png", "a.png", "b.jpg", "d.png",
+                          "in.png"])
+
+    def test_hidden_file_named_directly_is_collected(self):
+        # Naming a file directly is asking for it by name, hidden
+        # or not -- the same rule textstats.py follows.
+        hidden = self.folder / ".hidden.png"
+        hidden.write_bytes(b"x")
+        self.assertEqual(collect([str(hidden)], False), [hidden])
+
     def test_missing_path_is_ignored(self):
         self.assertEqual(collect([str(self.folder / "nope.png")], False), [])
 
@@ -547,18 +576,39 @@ class TestImgshrinkDriver(unittest.TestCase):
         rows = [[(1, 2, 3), (4, 5, 6)], [(7, 8, 9), (10, 11, 12)]]
         (self.folder / "ok.png").write_bytes(encode_png(rows, False))
         # A folder target: --recursive applies, no note.
-        self.assertIsNone(recursive_note([str(self.folder)], True))
+        self.assertIsNone(folder_scan_note([str(self.folder)], True))
         # File plus folder: the folder scan still uses it.
-        self.assertIsNone(recursive_note(
+        self.assertIsNone(folder_scan_note(
             [str(self.folder / "ok.png"), str(self.folder)], True))
         # Not asked for: no note.
-        self.assertIsNone(recursive_note(
+        self.assertIsNone(folder_scan_note(
             [str(self.folder / "ok.png")], False))
         # Nothing exists: collect() already reports the bad path.
-        self.assertIsNone(recursive_note(
+        self.assertIsNone(folder_scan_note(
             [str(self.folder / "nope.png")], True))
-        self.assertIn("every target is a file", recursive_note(
+        self.assertIn("every target is a file", folder_scan_note(
             [str(self.folder / "ok.png")], True))
+        # --all is a folder-scan flag too: same note, and both
+        # together are named together.
+        self.assertIn("--all only applies to folder scans",
+                      folder_scan_note([str(self.folder / "ok.png")],
+                                       False, include_hidden=True))
+        self.assertIn("--recursive and --all only apply to folder scans",
+                      folder_scan_note([str(self.folder / "ok.png")],
+                                       True, include_hidden=True))
+        self.assertIsNone(folder_scan_note([str(self.folder)], False,
+                                           include_hidden=True))
+
+    def test_hidden_images_skipped_unless_all(self):
+        rows = [[(1, 2, 3), (4, 5, 6)], [(7, 8, 9), (10, 11, 12)]]
+        (self.folder / "ok.png").write_bytes(encode_png(rows, False))
+        (self.folder / ".hidden.png").write_bytes(encode_png(rows, False))
+        self.assertEqual(imgshrink([str(self.folder)], _args(width=1)), 0)
+        self.assertTrue((self.folder / "ok-small.png").exists())
+        self.assertFalse((self.folder / ".hidden-small.png").exists())
+        self.assertEqual(imgshrink([str(self.folder)],
+                                   _args(width=1, all=True)), 0)
+        self.assertTrue((self.folder / ".hidden-small.png").exists())
 
     def test_error_returns_one(self):
         bad = self.folder / "broken.png"
