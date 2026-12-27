@@ -106,6 +106,13 @@ class TestOrganize(unittest.TestCase):
         self.assertTrue((self.folder / ".hidden").exists())
         self.assertTrue((sub / "inner.txt").exists())
 
+    def test_all_includes_hidden_files(self):
+        (self.folder / ".hidden.txt").write_bytes(b"secret")
+        (self.folder / "visible.txt").write_bytes(b"hi")
+        self.assertEqual(organize(self.folder, include_hidden=True), 0)
+        self.assertTrue((self.folder / "Documents" / ".hidden.txt").exists())
+        self.assertTrue((self.folder / "Documents" / "visible.txt").exists())
+
     def test_missing_folder_returns_error(self):
         self.assertEqual(organize(self.folder / "no-such-folder"), 1)
 
@@ -163,6 +170,21 @@ class TestOrganizeRecursive(unittest.TestCase):
         self.assertEqual(organize(self.folder, recursive=True), 0)
         self.assertTrue((self.folder / "sub" / ".secret.txt").exists())
         self.assertTrue((hidden / "cached.jpg").exists())
+
+    def test_all_recursive_includes_hidden_folders_but_not_vcs(self):
+        hidden = self.folder / ".cache"
+        hidden.mkdir()
+        (hidden / "cached.jpg").write_bytes(b"c")
+        (self.folder / "sub" / ".secret.txt").write_bytes(b"s")
+        git = self.folder / ".git"
+        git.mkdir()
+        (git / "config").write_bytes(b"[core]")
+        self.assertEqual(organize(self.folder, recursive=True,
+                                  include_hidden=True), 0)
+        self.assertTrue((self.folder / "Images" / "cached.jpg").exists())
+        self.assertTrue((self.folder / "Documents" / ".secret.txt").exists())
+        # --all must never dismantle a repository
+        self.assertTrue((git / "config").exists())
 
     def test_same_name_in_two_subfolders_gets_a_suffix(self):
         (self.folder / "other").mkdir()

@@ -2,7 +2,7 @@
 """organize.py — tidy a folder by moving files into subfolders by type.
 
 Usage:
-    python organize.py <folder> [--dry-run] [--recursive] [--prune]
+    python organize.py <folder> [--dry-run] [--recursive] [--prune] [--all]
 
 Categories: Images, Documents, Audio, Video, Archives, Code, Other.
 Safe by default: never overwrites — name clashes get a numeric suffix.
@@ -12,7 +12,11 @@ are left alone); without it, only the top level is touched. With
 --prune (and --recursive), folders left empty by the move are removed
 — the folder itself and the category folders are never removed, and a
 folder that still holds anything (even a hidden file) is left alone.
-A --dry-run previews the pruning as well as the moves.
+A --dry-run previews the pruning as well as the moves. Hidden files
+and folders are left alone unless --all is given — the same flag
+dupfinder, dirsize, textstats and imgshrink use — except version-
+control folders (.git/.hg/.svn), which are never moved, --all or not:
+tidying a repository must not dismantle it.
 """
 import argparse
 import shutil
@@ -32,6 +36,10 @@ CATEGORIES = {
 # Every folder organize moves files into, including the catch-all:
 # these are never pruned, even when empty.
 CATEGORY_FOLDERS = set(CATEGORIES) | {"Other"}
+
+# Never moved, even with --all: pulling files out of a repository's
+# internals would break it, and no tidy-up wants that.
+VCS_DIRS = {".git", ".hg", ".svn"}
 
 
 def category_for(path: Path) -> str:
@@ -53,21 +61,26 @@ def unique_dest(dest: Path) -> Path:
         i += 1
 
 
-def collect_files(folder: Path, recursive: bool) -> list[Path]:
+def collect_files(folder: Path, recursive: bool,
+                  include_hidden: bool = False) -> list[Path]:
     """Files to organize, in a stable order. Top level only by default;
     with `recursive`, the whole tree. Hidden files — and, when recursing,
-    files inside hidden folders — are skipped, as are files already
-    sitting in one of the category folders (re-running organize must not
-    churn them)."""
+    files inside hidden folders — are skipped unless `include_hidden`,
+    as are files already sitting in one of the category folders
+    (re-running organize must not churn them). Version-control folders
+    are skipped either way."""
     if not recursive:
         return [p for p in sorted(folder.iterdir())
-                if p.is_file() and not p.name.startswith(".")]
+                if p.is_file() and p.name not in VCS_DIRS
+                and (include_hidden or not p.name.startswith("."))]
     files = []
     for p in sorted(folder.rglob("*")):
         if not p.is_file():
             continue
         rel = p.relative_to(folder)
-        if any(part.startswith(".") for part in rel.parts):
+        if any(part in VCS_DIRS for part in rel.parts):
+            continue
+        if not include_hidden and any(part.startswith(".") for part in rel.parts):
             continue
         if rel.parts[0] in CATEGORY_FOLDERS:
             # Already organized — leave it where it is. CATEGORY_FOLDERS
@@ -92,6 +105,8 @@ def prune_empty_folders(folder: Path) -> int:
     for d in dirs:
         if d.parent == folder and d.name in CATEGORY_FOLDERS:
             continue  # a category folder stays even when empty
+        if d.name in VCS_DIRS:
+            continue  # nor does a version-control folder, even empty
         try:
             d.rmdir()
             removed += 1
@@ -117,6 +132,8 @@ def folders_that_would_be_pruned(folder: Path, moved) -> list[Path]:
     for d in dirs:
         if d.parent == folder and d.name in CATEGORY_FOLDERS:
             continue  # a category folder stays even when empty
+        if d.name in VCS_DIRS:
+            continue  # nor does a version-control folder, even empty
         if d.is_symlink():
             continue  # rmdir cannot remove a symlink either
         try:
@@ -129,11 +146,11 @@ def folders_that_would_be_pruned(folder: Path, moved) -> list[Path]:
 
 
 def organize(folder: Path, dry_run: bool = False, recursive: bool = False,
-             prune: bool = False) -> int:
+             prune: bool = False, include_hidden: bool = False) -> int:
     if not folder.is_dir():
         print(f"error: {folder} is not a folder", file=sys.stderr)
         return 1
-    items = collect_files(folder, recursive)
+    items = collect_files(folder, recursive, include_hidden)
     moved = 0
     for item in items:
         cat = category_for(item)
@@ -176,9 +193,13 @@ def main() -> int:
                         help="organize files in subfolders too, into the top-level category folders")
     parser.add_argument("--prune", action="store_true",
                         help="with --recursive, remove folders left empty by the move")
+    parser.add_argument("--all", action="store_true",
+                        help="include hidden files and folders "
+                             "(version-control folders are still left alone)")
     args = parser.parse_args()
     return organize(Path(args.folder).expanduser(), dry_run=args.dry_run,
-                    recursive=args.recursive, prune=args.prune)
+                    recursive=args.recursive, prune=args.prune,
+                    include_hidden=args.all)
 
 
 if __name__ == "__main__":

@@ -64,6 +64,7 @@ PROMPTS = {
         ("Preview only, move nothing? [y/N]", "--dry-run", "n"),
         ("Organize subfolders too? [y/N]", "--recursive", "n"),
         ("Remove folders left empty? [y/N]", "--prune", "n"),
+        ("Include hidden files and folders? [y/N]", "--all", "n"),
     ],
     "dupfinder": [
         ("Folder to scan (recursively)", None, ""),
