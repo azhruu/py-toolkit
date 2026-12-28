@@ -25,7 +25,12 @@ run would skip it as hidden.
 Safe by default: --dry-run previews everything and moves nothing;
 real runs never overwrite — a name clash gets a numeric suffix
 ("name (1).ext"), exactly like organize.py. Files whose new name
-equals the old one are skipped. Hidden files are skipped.
+equals the old one are skipped. Hidden files are skipped unless
+--all is given, the same flag organize, dupfinder, dirsize,
+textstats and imgshrink use; rename was the last folder tool with
+no way to rename a hidden file at all. With --all a file that is
+already hidden may stay hidden (numbering .env gives .env_001),
+but a visible file is still never renamed into a hidden one.
 """
 import argparse
 import sys
@@ -86,7 +91,8 @@ def unique_dest(dest: Path, planned: set[str], item: Path) -> Path:
 def rename(folder: Path, prefix: str, replaces: list[tuple[str, str]],
            numbering: bool, start: int, width: int,
            dry_run: bool = False,
-           numbering_options_given: bool = False) -> int:
+           numbering_options_given: bool = False,
+           include_hidden: bool = False) -> int:
     if not folder.is_dir():
         print(f"error: {folder} is not a folder", file=sys.stderr)
         return 1
@@ -101,7 +107,8 @@ def rename(folder: Path, prefix: str, replaces: list[tuple[str, str]],
               "never moved", file=sys.stderr)
         return 1
     files = [p for p in sorted(folder.iterdir())
-             if p.is_file() and not p.name.startswith(".")]
+             if p.is_file()
+             and (include_hidden or not p.name.startswith("."))]
     planned: set[str] = set()
     renamed = skipped = hidden = 0
     number = start if numbering else None
@@ -109,12 +116,17 @@ def rename(folder: Path, prefix: str, replaces: list[tuple[str, str]],
         stem = build_name(item.stem, prefix, replaces, number, width)
         if number is not None:
             number += 1
-        if not stem or stem.startswith("."):
+        if not stem or stem in (".", "..") or (
+                stem.startswith(".")
+                and not item.name.startswith(".")):
             # An empty stem renames a.txt to the hidden file .txt
             # (and an extensionless file to ' (1)'); a leading '.'
             # hides it just the same. Either way the file would
             # vanish from every later run, which skips hidden files,
-            # so leave it where it is and say why.
+            # so leave it where it is and say why. A file that is
+            # already hidden (only reached with --all) may stay
+            # hidden, though: numbering .env to .env_001 is exactly
+            # what --all was asked for. '.'/'..' are never a name.
             print(f"skipped: {item.name}  ->  {stem}{item.suffix} "
                   "would become a hidden file")
             hidden += 1
@@ -158,6 +170,8 @@ def main() -> int:
                         help="zero-padding width when --numbering (default: 3)")
     parser.add_argument("--dry-run", action="store_true",
                         help="preview only, rename nothing")
+    parser.add_argument("--all", action="store_true",
+                        help="include hidden files")
     args = parser.parse_args()
     if not args.prefix and not args.replace and not args.numbering:
         parser.error("nothing to do: give --prefix, --replace, or --numbering")
@@ -172,7 +186,8 @@ def main() -> int:
     return rename(Path(args.folder).expanduser(), args.prefix, args.replace,
                   args.numbering, start, width, dry_run=args.dry_run,
                   numbering_options_given=args.start is not None
-                  or args.width is not None)
+                  or args.width is not None,
+                  include_hidden=args.all)
 
 
 if __name__ == "__main__":

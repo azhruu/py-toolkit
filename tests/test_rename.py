@@ -159,6 +159,39 @@ class TestRenameEndToEnd(unittest.TestCase):
         self.assertEqual(rename(self.folder, "pre-", [], False, 1, 3), 0)
         self.assertEqual(self._names(), [".hidden.txt", "pre-a.txt"])
 
+    def test_all_includes_hidden_files(self):
+        # rename was the last folder tool with no --all: a hidden
+        # file could not be renamed at all, while organize,
+        # dupfinder, dirsize, textstats and imgshrink all offer it.
+        self._write(".hidden.txt")
+        self._write("a.txt")
+        self.assertEqual(
+            rename(self.folder, "pre-", [], False, 1, 3,
+                   include_hidden=True), 0)
+        self.assertEqual(self._names(),
+                         ["pre-.hidden.txt", "pre-a.txt"])
+
+    def test_all_numbering_keeps_hidden_file_hidden(self):
+        # Already hidden may stay hidden with --all: numbering
+        # .env gives .env_001, not a skip.
+        self._write(".env")
+        self._write("a.txt")
+        self.assertEqual(
+            rename(self.folder, "", [], True, 1, 3,
+                   include_hidden=True), 0)
+        self.assertEqual(self._names(), [".env_001", "a_002.txt"])
+
+    def test_all_still_never_hides_a_visible_file(self):
+        # --all includes hidden files; it does not license turning
+        # a visible file hidden, and an emptied hidden stem is
+        # still skipped rather than renamed to nothing.
+        self._write("a.txt")
+        self._write(".b.txt")
+        self.assertEqual(
+            rename(self.folder, ".", [(".b", "")], False, 1, 3,
+                   include_hidden=True), 0)
+        self.assertEqual(self._names(), [".b.txt", "a.txt"])
+
     def test_unchanged_files_stay_put(self):
         self._write("a.txt")
         self.assertEqual(rename(self.folder, "", [], False, 1, 3), 0)
