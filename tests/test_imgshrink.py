@@ -610,6 +610,22 @@ class TestImgshrinkDriver(unittest.TestCase):
                                    _args(width=1, all=True)), 0)
         self.assertTrue((self.folder / ".hidden-small.png").exists())
 
+    def test_suffix_with_separator_refused(self):
+        # '--suffix=/../evil' would write the resized copy outside
+        # the target folder instead of next to the original, the same
+        # escape rename.py refuses in --prefix/--replace.
+        rows = [[(1, 2, 3), (4, 5, 6)], [(7, 8, 9), (10, 11, 12)]]
+        (self.folder / "ok.png").write_bytes(encode_png(rows, False))
+        for suffix in ("/../evil", "sub\\evil"):
+            self.assertEqual(imgshrink(
+                [str(self.folder)], _args(width=1, suffix=suffix)), 1)
+        self.assertFalse((self.folder.parent / "evil.png").exists())
+        self.assertEqual([p.name for p in self.folder.iterdir()], ["ok.png"])
+        # With --in-place the suffix is ignored, so it is not refused.
+        self.assertEqual(imgshrink(
+            [str(self.folder)],
+            _args(width=1, in_place=True, suffix="/../evil")), 0)
+
     def test_error_returns_one(self):
         bad = self.folder / "broken.png"
         bad.write_bytes(b"\x89PNG\r\n\x1a\n" + b"garbagegarbage")

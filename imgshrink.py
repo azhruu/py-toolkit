@@ -395,6 +395,18 @@ def folder_scan_note(paths, recursive: bool, include_hidden: bool = False):
 
 
 def imgshrink(paths, args) -> int:
+    if not args.in_place and ("/" in args.suffix or "\\" in args.suffix):
+        # The suffix becomes part of the copy's file name, so a
+        # separator in it ("--suffix=/../evil") would write the copy
+        # outside the target folder instead of next to the original --
+        # the same escape rename.py refuses in --prefix/--replace.
+        # With --in-place the suffix is ignored (and noted below), so
+        # it is only refused when it would actually be used.
+        print("error: --suffix must not contain path separators "
+              "('/' or '\\'): resized copies are written next to the "
+              "original or in --out, never moved elsewhere",
+              file=sys.stderr)
+        return 1
     note = folder_scan_note(paths, args.recursive,
                             include_hidden=getattr(args, "all", False))
     if note:
