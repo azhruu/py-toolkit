@@ -273,6 +273,27 @@ class TestMoveToCLI(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in folder.iterdir()),
                              ["a.txt", "b.txt"])
 
+    def test_move_to_an_existing_file_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self._folder_with_dupes(tmp)
+            quarantine = Path(tmp) / "dupes"
+            quarantine.write_bytes(b"i am a file, not a folder")
+            script = Path(__file__).resolve().parent.parent / "dupfinder.py"
+            for extra in ([], ["--dry-run"]):
+                result = subprocess.run(
+                    [sys.executable, str(script), str(folder),
+                     "--move-to", str(quarantine)] + extra,
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("exists and is not a folder", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+            # Nothing moved and the file is untouched.
+            self.assertEqual(sorted(p.name for p in folder.iterdir()),
+                             ["a.txt", "b.txt"])
+            self.assertEqual(quarantine.read_bytes(),
+                             b"i am a file, not a folder")
+
     def test_dry_run_previews_moves_and_moves_nothing(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:

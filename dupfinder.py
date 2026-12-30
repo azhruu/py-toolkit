@@ -19,6 +19,8 @@ group are moved into a quarantine folder, keeping the first file.
 The quarantine folder must be outside the folder being scanned —
 inside it, the moved copies would be found again as duplicates on
 the next run and shuffled around with a "(1)" suffix each time.
+A --move-to path that already exists as a file is refused up front
+too, instead of crashing when the quarantine folder is created.
 `--dry-run` previews those moves (including the "(1)" clash names)
 without moving anything or creating the quarantine folder, like the
 preview organize.py, rename.py and imgshrink.py already offer.
@@ -142,6 +144,17 @@ def main() -> int:
         # duplicates of the kept file, so they would be moved again
         # (with a "(1)" suffix) and shuffled on every run.
         dest_dir = Path(args.move_to).expanduser()
+        if (dest_dir.exists() or dest_dir.is_symlink()) \
+                and not dest_dir.is_dir():
+            # An existing file (or a broken symlink) cannot become the
+            # quarantine folder: mkdir(exist_ok=True) raised
+            # FileExistsError and crashed with a traceback after the
+            # report, and a --dry-run happily previewed moves into a
+            # file. Refuse up front, before scanning, and move nothing.
+            print(f"error: --move-to folder {dest_dir} exists and is "
+                  "not a folder — pick a folder (or a new path) for "
+                  "the quarantine", file=sys.stderr)
+            return 1
         if dest_dir.resolve().is_relative_to(folder.resolve()):
             print(f"error: --move-to folder {dest_dir} is inside the folder "
                   "being scanned — pick a folder outside it, so moved "
