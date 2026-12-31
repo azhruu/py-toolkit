@@ -16,7 +16,9 @@ A --dry-run previews the pruning as well as the moves. Hidden files
 and folders are left alone unless --all is given — the same flag
 dupfinder, dirsize, textstats and imgshrink use — except version-
 control folders (.git/.hg/.svn), which are never moved, --all or not:
-tidying a repository must not dismantle it.
+tidying a repository must not dismantle it. If a file sits where a
+category folder must go (a file named "Other", say), the run refuses
+up front and moves nothing rather than crashing part-way through.
 """
 import argparse
 import shutil
@@ -151,6 +153,23 @@ def organize(folder: Path, dry_run: bool = False, recursive: bool = False,
         print(f"error: {folder} is not a folder", file=sys.stderr)
         return 1
     items = collect_files(folder, recursive, include_hidden)
+    for cat in sorted({category_for(item) for item in items}):
+        target_dir = folder / cat
+        if (target_dir.exists() or target_dir.is_symlink()) \
+                and not target_dir.is_dir():
+            # A file (or broken symlink) sitting where a category
+            # folder must go — a file named "Other", say — made
+            # mkdir(exist_ok=True) raise FileExistsError mid-run,
+            # after "moved:" had already printed for it and possibly
+            # after earlier files had moved, while --dry-run happily
+            # previewed the impossible moves. Whether it crashed at
+            # all was sort-order luck (a blocker that happened to be
+            # moved away first let the run succeed). Refuse up front,
+            # like dupfinder refuses a --move-to file, move nothing.
+            print(f"error: {target_dir} exists and is not a folder — "
+                  f"rename or remove it so the {cat} folder can be "
+                  "created", file=sys.stderr)
+            return 1
     moved = 0
     for item in items:
         cat = category_for(item)

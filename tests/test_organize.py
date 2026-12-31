@@ -116,6 +116,46 @@ class TestOrganize(unittest.TestCase):
     def test_missing_folder_returns_error(self):
         self.assertEqual(organize(self.folder / "no-such-folder"), 1)
 
+    def test_file_where_category_folder_must_go_refuses_and_moves_nothing(self):
+        import io
+        from contextlib import redirect_stderr
+        (self.folder / "Other").write_bytes(b"blocker")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(organize(self.folder), 1)
+        self.assertIn("Other", err.getvalue())
+        self.assertIn("not a folder", err.getvalue())
+        # Nothing moved, no category folder created part-way through.
+        self.assertTrue((self.folder / "photo.jpg").exists())
+        self.assertTrue((self.folder / "Other").is_file())
+        self.assertFalse((self.folder / "Images").exists())
+
+    def test_blocked_category_folder_refuses_dry_run_too(self):
+        (self.folder / "Other").write_bytes(b"blocker")
+        self.assertEqual(organize(self.folder, dry_run=True), 1)
+        self.assertTrue((self.folder / "photo.jpg").exists())
+
+    def test_blocker_for_an_unneeded_category_does_not_refuse(self):
+        # No image to move, so the Images folder is never needed: the
+        # file named Images is itself tidied into Other like any file.
+        (self.folder / "photo.jpg").unlink()
+        (self.folder / "Images").write_bytes(b"not a folder")
+        self.assertEqual(organize(self.folder), 0)
+        self.assertTrue((self.folder / "Other" / "Images").exists())
+        self.assertTrue((self.folder / "Documents" / "notes.txt").exists())
+
+    def test_recursive_blocker_refuses_and_moves_nothing(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Images").write_bytes(b"blocker")
+            sub = root / "sub"
+            sub.mkdir()
+            (sub / "photo.jpg").write_bytes(b"img")
+            self.assertEqual(organize(root, recursive=True), 1)
+            self.assertTrue((sub / "photo.jpg").exists())
+            self.assertTrue((root / "Images").is_file())
+
 
 class TestOrganizeRecursive(unittest.TestCase):
     def setUp(self):
