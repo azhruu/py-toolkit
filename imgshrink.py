@@ -322,7 +322,7 @@ def shrink_file(path: Path, args) -> tuple:
     if args.in_place:
         dest = path
     else:
-        out_dir = Path(args.out) if args.out else path.parent
+        out_dir = Path(args.out).expanduser() if args.out else path.parent
         dest = out_dir / (path.stem + args.suffix + path.suffix)
         if not args.force:
             dest = unique_dest(dest)
@@ -395,6 +395,23 @@ def folder_scan_note(paths, recursive: bool, include_hidden: bool = False):
 
 
 def imgshrink(paths, args) -> int:
+    if args.out and not args.in_place:
+        # An existing file where the --out folder must go (or in its
+        # path, "--out photo.png/small") cannot become that folder:
+        # every image then failed one by one with "cannot write ...
+        # Not a directory", while --dry-run happily previewed the
+        # impossible copies. Refuse up front, before scanning, like
+        # dupfinder refuses a --move-to file, and write nothing.
+        out_dir = Path(args.out).expanduser()
+        for candidate in (out_dir, *out_dir.parents):
+            if candidate.exists() or candidate.is_symlink():
+                if not candidate.is_dir():
+                    print(f"error: --out folder {out_dir} cannot be "
+                          f"created — {candidate} exists and is not a "
+                          "folder; pick a folder (or a new path) for "
+                          "the resized copies", file=sys.stderr)
+                    return 1
+                break
     if not args.in_place and ("/" in args.suffix or "\\" in args.suffix):
         # The suffix becomes part of the copy's file name, so a
         # separator in it ("--suffix=/../evil") would write the copy

@@ -626,6 +626,29 @@ class TestImgshrinkDriver(unittest.TestCase):
             [str(self.folder)],
             _args(width=1, in_place=True, suffix="/../evil")), 0)
 
+    def test_out_folder_blocked_by_a_file_refused(self):
+        # '--out <file>' used to fail every image one by one with
+        # "cannot write ... Not a directory", and --dry-run previewed
+        # the impossible copies; it now fails fast, like dupfinder's
+        # --move-to file, and writes nothing.
+        rows = [[(1, 2, 3), (4, 5, 6)], [(7, 8, 9), (10, 11, 12)]]
+        (self.folder / "ok.png").write_bytes(encode_png(rows, False))
+        blocker = self.folder / "small"
+        blocker.write_text("not a folder")
+        for out in (str(blocker), str(blocker / "nested")):
+            for dry_run in (False, True):
+                self.assertEqual(imgshrink(
+                    [str(self.folder)],
+                    _args(width=1, out=out, dry_run=dry_run)), 1)
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()),
+                         ["ok.png", "small"])
+        # A new --out path still works, nested folders included.
+        self.assertEqual(imgshrink(
+            [str(self.folder)],
+            _args(width=1, out=str(self.folder / "out" / "nested"))), 0)
+        self.assertTrue(
+            (self.folder / "out" / "nested" / "ok-small.png").exists())
+
     def test_error_returns_one(self):
         bad = self.folder / "broken.png"
         bad.write_bytes(b"\x89PNG\r\n\x1a\n" + b"garbagegarbage")
